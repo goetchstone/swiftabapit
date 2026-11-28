@@ -97,7 +97,7 @@ final class AppServices {
     /// network. `mosyle` false leaves the Mosyle org out.
     static func demo(clients: Bool = false, mosyle: Bool = true) -> AppServices {
         let (store, stub) = DemoOrg.make()
-        DemoMosyle.storeSecrets(in: store)
+        if mosyle { DemoMosyle.storeSecrets(in: store) }
         if clients { DemoMosyle.storeSecrets(in: store, org: DemoMosyle.secondOrgID) }
         let mosyleStub = DemoMosyle.make()
         let vault = Vault(store: store)

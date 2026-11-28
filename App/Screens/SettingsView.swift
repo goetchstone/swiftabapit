@@ -34,6 +34,9 @@ struct SettingsView: View {
     /// after every removal and every editor closing.
     @State private var orphans: [String: Set<VaultItem.Kind>] = [:]
     @State private var removingOrphan: String?
+    /// Why the list of leftover credentials couldn't be read, or one of them couldn't be deleted: its own, so a success here
+    /// never clears a problem something else set.
+    @State private var orphanProblem: String?
 
     private var profile: OrgProfile? { orgs.store[selected ?? orgs.active?.id ?? ""] }
 
@@ -66,7 +69,7 @@ struct SettingsView: View {
             .frame(minWidth: 220, idealWidth: 260, maxWidth: 320)
 
             Form {
-                if let message = orgs.problem ?? problem ?? orgs.settingsProblem {
+                if let message = orgs.problem ?? problem ?? orgs.settingsProblem ?? orphanProblem {
                     Label(message, systemImage: "exclamationmark.octagon").foregroundStyle(.red)
                 }
                 if isDemo {
@@ -85,7 +88,8 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                         ForEach(orphans.keys.sorted(), id: \.self) { id in
                             LabeledContent(id) {
-                                Text((orphans[id] ?? []).map(\.displayName).sorted().joined(separator: ", "))
+                                Text((orphans[id] ?? []).isEmpty ? "nothing this version knows"
+                                     : (orphans[id] ?? []).map(\.displayName).sorted().joined(separator: ", "))
                             }
                             Button("Delete from Keychain…", role: .destructive) { removingOrphan = id }
                                 .accessibilityIdentifier("settings.orphans.delete.\(id)")
@@ -457,22 +461,28 @@ struct SettingsView: View {
         }
     }
 
-    private func loadOrphans() async {
+    /// Reads the list again. A list that can't be read is emptied, so an id just deleted isn't shown as still there, and the
+    /// reason is said. `keepingProblem`: a deletion that was refused has just said why, and the reload must not wipe it.
+    private func loadOrphans(keepingProblem: Bool = false) async {
         do {
             orphans = try await orgs.orphanedCredentials()
+            if !keepingProblem { orphanProblem = nil }
         } catch {
-            problem = OrgsModel.message(error)
+            orphans = [:]
+            orphanProblem = "Stored credentials with no organization couldn't be listed: " + OrgsModel.message(error)
         }
     }
 
     private func removeOrphan(_ id: String) {
         Task {
+            var refused = false
             do {
                 try await orgs.removeOrphanedCredentials(id)
             } catch {
-                problem = OrgsModel.message(error)
+                orphanProblem = OrgsModel.message(error)
+                refused = true
             }
-            await loadOrphans()
+            await loadOrphans(keepingProblem: refused)
         }
     }
 }

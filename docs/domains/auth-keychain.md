@@ -139,4 +139,5 @@ On an ad-hoc build every data-protection call is expected to fail with `errSecMi
   is an `LAError`, the signature's failure starts the clock (early only, never late). Operator's check (Touch ID); not measured.
 - Does the Settings section for leftover credentials list what the real Keychain holds under an id no organization has,
   and does its delete remove the item and its index entry? Operator's check (Touch ID, a team-signed build); not run. The
-  tests use `MemoryStore` only.
+  tests use `MemoryStore` only. Also: an id the real Keychain lists with no kind this version knows is shown as "nothing
+  this version knows" (never a blank line), and Delete still removes it.

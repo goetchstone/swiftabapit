@@ -11,5 +11,6 @@
   and `removeOrphanedCredentials` refuses, while `orgs.json` wasn't read or a newer version wrote it: the store is then empty
   or not the whole truth, and every stored id would look left over. They also leave out an organization's own id and an id a
   save in flight is writing.
-- **Prevention:** `OrphanedCredentialsTests` (eight tests, each guard killed by a mutant). Not tried on the real Keychain: the
+- **Prevention:** `OrphanedCredentialsTests` (ten tests, each guard killed by a mutant). Not tried on the real Keychain: the
   operator's check (Touch ID) is listed in the runbook.
+- **Also:** the Apple-only demo stored Mosyle demo secrets, so its Settings listed them; they are stored only with the Mosyle org.

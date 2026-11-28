@@ -141,7 +141,7 @@ public final class OrgsModel {
             case .notSaved(let why): why
             case .keyLeftBehind(let why, let removal):
                 "\(why) Its key was stored and couldn't be removed again (\(removal.guidance)) It stays in the Keychain, "
-                    + "under an id no new organization will reuse."
+                    + "under an id no new organization will reuse (Settings lists it and can delete it)."
             }
         }
 
@@ -542,7 +542,7 @@ public final class OrgsModel {
                 try await vault.remove(org: orgID)
             } catch {
                 throw .notSaved("The organization was removed while its credentials were being saved, and removing them again was refused "
-                                + "(\(Self.message(error))) They stay in the Keychain, under an id no new organization will reuse.")
+                                + "(\(Self.message(error))) They stay in the Keychain, under an id no new organization will reuse (Settings lists it and can delete it).")
             }
             throw .notSaved("The organization was removed while its credentials were being saved, so they were removed again.")
         }
@@ -565,7 +565,7 @@ public final class OrgsModel {
                 try await vault.remove(org: orgID)
             } catch {
                 throw .notSaved("\(why) Its credentials were stored and couldn't be removed again (\(Self.message(error))) They stay in "
-                                + "the Keychain, under an id no new organization will reuse.")
+                                + "the Keychain, under an id no new organization will reuse (Settings lists it and can delete it).")
             }
             throw .notSaved(why)
         }
@@ -595,10 +595,10 @@ public final class OrgsModel {
             case ""?: return .notSaved("The credentials couldn't be stored: \(why) Nothing was saved.")
             case let stayed?:
                 return .notSaved("The credentials couldn't be stored: \(why) Removing them again was refused, so \(stayed) stayed in the "
-                                 + "Keychain, under an id no new organization will reuse. The organization wasn't added.")
+                                 + "Keychain, under an id no new organization will reuse (Settings lists it and can delete it). The organization wasn't added.")
             case nil:
                 return .notSaved("The credentials couldn't be stored: \(why) What stayed in the Keychain couldn't be read; anything there is "
-                                 + "under an id no new organization will reuse. The organization wasn't added.")
+                                 + "under an id no new organization will reuse (Settings lists it and can delete it). The organization wasn't added.")
             }
         }
         switch stayed {
@@ -829,8 +829,11 @@ public final class OrgsModel {
     /// removal is thrown: something stayed.
     public func removeOrphanedCredentials(_ id: String) async throws {
         if let why = cannotPersist { throw SaveFailure.refused(why) }
-        guard store[id] == nil, !reservedIDs.contains(id) else {
+        guard store[id] == nil else {
             throw SaveFailure.refused("These credentials belong to an organization: remove the organization instead.")
+        }
+        guard !reservedIDs.contains(id) else {
+            throw SaveFailure.refused("A save or a removal is using this id right now: try again when it ends.")
         }
         reservedIDs.append(id)
         defer { if let index = reservedIDs.firstIndex(of: id) { reservedIDs.remove(at: index) } }

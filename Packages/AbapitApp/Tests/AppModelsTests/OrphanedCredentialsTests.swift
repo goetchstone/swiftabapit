@@ -90,4 +90,35 @@ struct OrphanedCredentialsTests {
         await #expect(throws: StoreGuardTests.refusal) { try await orgs.removeOrphanedCredentials("stray") }
         #expect(try await vault.inventory()["stray"] == [.appleKey])
     }
+
+    /// A removal held inside its last Keychain delete keeps its id reserved: the id isn't listed, a second removal of it is
+    /// refused in the words for a save or a removal in flight (not the organization's), and it ends with nothing left.
+    @Test func anIdBeingRemovedIsReservedUntilItsRemovalEnds() async throws {
+        let world = try await World.make(profiles: [])
+        world.keychain.holdNextDelete(of: .mosyleLogsToken)
+        let removal = Task { try await world.orgs.removeOrphanedCredentials("a") }
+        await eventually("the removal inside its last Keychain delete") { world.keychain.deletesWaiting == 1 }
+        #expect(try await world.orgs.orphanedCredentials() == ["b": [.appleKey]], "the id being removed isn't listed")
+        do {
+            try await world.orgs.removeOrphanedCredentials("a")
+            Issue.record("a second removal of the same id was accepted")
+        } catch {
+            #expect(OrgsModel.message(error).contains("using this id right now"), "\(OrgsModel.message(error))")
+        }
+        world.keychain.releaseDeleteHold()
+        try await removal.value
+        #expect(try await world.vault.inventory()["a"] == nil)
+        #expect(try await world.orgs.orphanedCredentials() == ["b": [.appleKey]])
+    }
+
+    /// An organization's own id is refused in its own words, not the in-flight ones.
+    @Test func anOrganizationsOwnIdIsRefusedInItsOwnWords() async throws {
+        let world = try await World.make()
+        do {
+            try await world.orgs.removeOrphanedCredentials("a")
+            Issue.record("an organization's id was accepted")
+        } catch {
+            #expect(OrgsModel.message(error).contains("belong to an organization"), "\(OrgsModel.message(error))")
+        }
+    }
 }
