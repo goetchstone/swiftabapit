@@ -29,7 +29,8 @@ public enum CSV {
     /// written once, compared by code point as `union` compares Apple's keys.
     /// The allowlist names top-level keys only: a listed column whose value is an object, or a list of objects, is written
     /// as JSON with every key inside it. The denylist is read inside the cell too (`ExportPolicy.withholdingNested`): a member
-    /// under a sensitive key, at any depth, is written as `ExportPolicy.withheld`. Any other key inside a cell is written.
+    /// under a sensitive key, at any depth, is written as `ExportPolicy.withheld`, as is an id cell that is a container's text. Any other
+    /// key inside a cell is written.
     public static func text(_ items: [Item], columns: ExportPolicy.Columns, includeNotByDefault: Bool = false) -> String {
         var kept: [String] = [], seen: Set<[UInt8]> = []
         for key in columns.names where ExportPolicy.permits(key, includeNotByDefault: includeNotByDefault) {
@@ -40,7 +41,7 @@ public enum CSV {
         let shown = items.map { item in
             var attributes = JSONObject()
             for key in kept { if let value = item.attributes[key] { attributes[key] = ExportPolicy.withholdingNested(value) } }
-            return Item(id: item.id, attributes: attributes)
+            return Item(id: ExportPolicy.idHoldsAContainer(item.id) ? ExportPolicy.withheld : item.id, attributes: attributes)
         }
         return write(shown, columns: kept)
     }
@@ -182,7 +183,8 @@ public enum ExportPolicy {
     /// Stems of a key that must never be exported: Activation Lock bypass codes, tokens, passwords, keys,
     /// assertions and the like. Matched against the key folded by `fold`.
     static let sensitiveStems = ["bypass", "token", "password", "passwd", "passcode", "pwd", "secret", "assertion",
-                                 "credential", "privatekey", "apikey", "recoverykey", "escrow", "jwt", "bearer", "unlockpin"]
+                                 "credential", "privatekey", "apikey", "recoverykey", "escrow", "jwt", "bearer", "unlockpin",
+                                 "passphrase", "authorization", "signingkey"]
 
     /// A key as the denylist reads it: compatibility-decomposed (a full-width `TOKEN`, U+FF34 U+FF2F ..., a
     /// modifier-letter or mathematical-bold `TOKEN` all read `TOKEN`), then lowercased, then letters and numbers
@@ -225,19 +227,42 @@ public enum ExportPolicy {
     /// so a value it withheld first is not worded twice.
     static let withheld = AuditEvent.withheld
 
-    /// `value` with every member of an object inside it, at any depth, whose key `isSensitive` replaced by `withheld`
-    /// (`null` stays): `permits` reads a column's name, and a listed column's value can be an object or a list of them.
-    static func withholdingNested(_ value: JSONValue) -> JSONValue {
+    /// `value` with every member of an object inside it, at any depth, whose key `isSensitive` replaced by `withheld`:
+    /// `permits` reads a column's name, and a listed column's value can be an object or a list of them, or a string that
+    /// holds JSON text of one (read, walked and written back as the audit payload mask does, `AuditEvent.masked(_:depth:)`,
+    /// which this module can't call). A walk is `AuditEvent.maskDepth` levels deep; past it a value is withheld whole.
+    ///
+    /// `shownJSON`'s `masking` is the other walk, for a value shown on a screen or written by a report. They differ on purpose:
+    /// `masking` withholds a sensitive member whatever it holds, `null` too, and never reads a string; this one is the CSV's
+    /// last check over a cell that is written whole, so it leaves a `null` member as `null` (nothing to withhold, and the
+    /// column's own shape stays) and reads JSON text. A cell that went through `masking` first is not worded twice: both
+    /// write `AuditEvent.withheld`.
+    static func withholdingNested(_ value: JSONValue, depth: Int = 0) -> JSONValue {
         switch value {
         case .array(let items):
-            return .array(items.map(withholdingNested))
+            return depth >= AuditEvent.maskDepth ? .string(withheld) : .array(items.map { withholdingNested($0, depth: depth + 1) })
         case .object(let object):
+            guard depth < AuditEvent.maskDepth else { return .string(withheld) }
             var out = JSONObject()
-            for (key, inner) in object { out[key] = isSensitive(key) && inner != .null ? .string(withheld) : withholdingNested(inner) }
+            for (key, inner) in object { out[key] = isSensitive(key) && inner != .null ? .string(withheld) : withholdingNested(inner, depth: depth + 1) }
             return .object(out)
-        case .null, .bool, .number, .string:
+        case .string(let text):
+            guard let first = text.utf8.first(where: { !jsonBlanks.contains($0) }), first == UInt8(ascii: "{") || first == UInt8(ascii: "["),
+                  let parsed = JSONValue.parse(text), parsed.object != nil || parsed.array != nil else { return value }
+            let walked = withholdingNested(parsed, depth: depth + 1)
+            return walked == parsed ? value : .string(walked.jsonText)
+        case .null, .bool, .number:
             return value
         }
+    }
+
+    private static let jsonBlanks: Set<UInt8> = [0x20, 0x09, 0x0A, 0x0D]
+
+    /// Whether an id cell is a container's text (`str()` of an object or a list, as `MosyleAdapter` takes an id from what
+    /// Mosyle sent, held to abapit's goldens): it may hold a secret, and is withheld whole.
+    static func idHoldsAContainer(_ id: String) -> Bool {
+        guard let first = id.utf8.first(where: { !jsonBlanks.contains($0) }) else { return false }
+        return first == UInt8(ascii: "{") || first == UInt8(ascii: "[")
     }
 
     /// Whether a listed column may be written.

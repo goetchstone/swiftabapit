@@ -1092,8 +1092,11 @@ screenshot run.
   The allowlist names top-level keys: a listed column whose value is an object or a list of objects (a user's `phoneNumbers` and
   `roleOuList`; a Mosyle device, user or group field sent as one) is written as JSON with every key inside it. `CSV.text` reads the
   denylist inside the cell too (`ExportPolicy.withholdingNested`): a member under a sensitive key, at any depth, is written as
-  `AuditEvent.withheld`. Still open: a key inside a cell whose name holds no stem is written, and `MosyleAdapter.device`, `user` and `group`
-  keep a container as sent (RULE-FEEDBACK 2026-11-11 and 2026-11-28).
+  `AuditEvent.withheld`, a string that holds JSON text of an object or a list is read and walked the same way, and an id cell that
+  is a container's text (Mosyle's adapters take an id as Python's `str()`, held to the goldens) is withheld whole. Still open: a key
+  inside a cell whose name holds no stem is written (`key` and `pin` alone are not stems: keyboard, monkey, pinned and shipping would
+  go, and a Unicode look-alike the fold doesn't map is not read as its letter), and `MosyleAdapter.device`, `user` and `group` keep a
+  container as sent (RULE-FEEDBACK 2026-11-11 and 2026-11-28).
 - **The writer works by Unicode scalar**, as Python's `csv` does: quoting is decided by a `,`, `"`, CR or LF
   scalar, and every `"` scalar is doubled.
 - **The formula guard** is abapit's (a tab, a CR or `=+-@` first) plus a listed deviation: a cell whose first

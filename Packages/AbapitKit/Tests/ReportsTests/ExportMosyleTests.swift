@@ -48,6 +48,21 @@ struct ExportMosyleTests {
         }
     }
 
+    /// An id Mosyle sent as an object is Python's `str()` of it in the adapter (held to abapit's goldens), secret keys and all:
+    /// the CSV withholds an id cell that is a container's text, and the rest of the row is as it was.
+    @Test func anIdThatIsAContainerIsWithheld() {
+        let device = MosyleAdapter.device(["serial_number": .object(["token": .string("CANARY-ID1")]), "asset_tag": .string("TAG-1")])
+        let user = MosyleAdapter.user(["iduser": .array([.object(["password": .string("CANARY-ID2")])]), "name": .string("Pat")])
+        let group = MosyleAdapter.group(["idusergroup": .object(["secret": .string("CANARY-ID3")]), "name": .string("G")], kind: "userGroups")
+        for (item, columns, kept) in [(device, ExportPolicy.mosyleDevices, "TAG-1"), (user, ExportPolicy.mosyleUsers, "Pat"),
+                                      (group, ExportPolicy.mosyleGroups, "G")] {
+            let text = CSV.text([CSV.Item(item)], columns: columns)
+            #expect(!text.contains("CANARY") && text.contains(ExportPolicy.withheld) && text.contains(kept), "\(text)")
+        }
+        // An id that is only text stays.
+        #expect(CSV.text([CSV.Item(MosyleAdapter.device(["serial_number": .string("C02TEST")]))], columns: ExportPolicy.mosyleDevices).contains("C02TEST"))
+    }
+
     @Test func theReconciliationCSVIsAbapitsRows() {
         let report = Reconciliation(apple: [Resource(type: "orgDevices", id: "C02A", attributes: ["status": .string("ASSIGNED")])],
                                     mosyle: [Resource(type: "orgDevices", id: "c02a", attributes: ["osVersion": .string("27.0")]),

@@ -19,7 +19,8 @@ public struct AuditEvent: ResourceView {
     /// `ExportPolicy.sensitiveStems` (Reports, which this module can't import), mirrored: a payload value under a key holding
     /// one, read folded as the CSV denylist reads a key, is withheld. `ExportPolicyTests` holds the two lists equal.
     public static let sensitiveStems = ["bypass", "token", "password", "passwd", "passcode", "pwd", "secret", "assertion",
-                                        "credential", "privatekey", "apikey", "recoverykey", "escrow", "jwt", "bearer", "unlockpin"]
+                                        "credential", "privatekey", "apikey", "recoverykey", "escrow", "jwt", "bearer", "unlockpin",
+                                        "passphrase", "authorization", "signingkey"]
     /// What stands where a payload value is withheld: under a key holding a stem, or past `maskDepth`.
     public static let withheld = "(withheld: it may hold a secret)"
     /// How deep the payload mask walks, each object, list and JSON text inside a string a level: past it a value is

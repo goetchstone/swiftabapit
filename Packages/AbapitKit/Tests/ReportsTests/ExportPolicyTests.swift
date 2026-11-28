@@ -46,6 +46,33 @@ struct ExportPolicyTests {
         #expect(Self.bytes(CSV.text(plain, columns: Self.columns(["phoneNumbers"]))) == Self.bytes(CSV.write(plain, columns: ["phoneNumbers"])))
     }
 
+    /// A listed string that holds JSON text of an object or a list is read, walked and written back masked, as an audit payload
+    /// is; text that only looks like JSON, and JSON with nothing sensitive in it, is written as it was.
+    @Test func jsonTextInsideACellIsWalked() {
+        let items = [CSV.Item(id: "u1", attributes: [
+            "note": .string("{\"token\":\"CANARY-J1\",\"label\":\"kept\"}"),
+            "list": .array([.string(" [{\"inner\":{\"Api_Key\":\"CANARY-J2\"}}]"), .string("plain")]),
+            "nest": .string("{\"s\":\"{\\\"password\\\":\\\"CANARY-J3\\\"}\"}"),
+            "odd": .string("{not json CANARY-OK"), "safe": .string("{\"a\":1}"),
+        ])]
+        let text = CSV.text(items, columns: Self.columns(["note", "list", "nest", "odd", "safe"]))
+        #expect(!text.contains("CANARY-J"), "\(text)")
+        #expect(text.contains("kept") && text.contains("plain") && text.contains(ExportPolicy.withheld), "\(text)")
+        #expect(text.contains("{not json CANARY-OK") && text.contains("{\"\"a\"\":1}"), "\(text)")
+    }
+
+    /// The stems a review added: each, alone and inside a longer key, is withheld in a column name and inside a cell. `key` and
+    /// `pin` alone are not stems (keyboard, monkey, pinned and shipping are ordinary), which is known and open.
+    @Test func theNewStemsAreWithheld() {
+        for stem in ["passphrase", "authorization", "signingkey"] {
+            #expect(ExportPolicy.sensitiveStems.contains(stem) && ExportPolicy.isSensitive("Device_\(stem)_x"), "\(stem)")
+            let text = CSV.text([CSV.Item(id: "i", attributes: ["cell": .object(["My_\(stem)": .string("CANARY-S")])])], columns: Self.columns(["cell"]))
+            #expect(!text.contains("CANARY") && text.contains(ExportPolicy.withheld), "\(text)")
+        }
+        #expect(!ExportPolicy.isSensitive("keyboard") && !ExportPolicy.isSensitive("monkey") && !ExportPolicy.isSensitive("pinned")
+                && !ExportPolicy.isSensitive("shipping"))
+    }
+
     @Test func anExportWritesOnlyItsColumnsInItsOrder() {
         let items = [CSV.Item(id: "C02X", attributes: ["deviceModel": .string("Mac mini (M4)"), "unlisted": .string("harmless"),
                                                        "serialNumber": .string("C02X"), "color": .string("SILVER")])]
@@ -171,7 +198,9 @@ struct ExportPolicyTests {
     /// bypass code, invariant 11's first), `assertion` and `unlockpin` with nothing holding the two lists to each other
     /// (verifier round 2).
     @Test func aProfileMasksEveryStemCSVWithholds() {
-        for stem in ExportPolicy.sensitiveStems {
+        // `authorization` is the CSV's stem and not a profile's: a TCC payload's `Authorization` is `Allow` or `Deny`, shown (a profile
+        // masks an HTTP header's `Authorization` by where it stands, `ProfileSchemaContractTests`).
+        for stem in ExportPolicy.sensitiveStems where stem != "authorization" {
             for key in [stem, "Device_\(stem)_x"] {
                 guard case .plist(let text, let masked, _) = ProfileText("<plist version=\"1.0\"><dict><key>\(key)</key><string>canary-value</string></dict></plist>") else {
                     Issue.record("\(key) not shown as a plist")
