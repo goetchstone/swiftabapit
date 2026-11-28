@@ -35,6 +35,19 @@ struct ExportMosyleTests {
         #expect(text.hasPrefix("id,serialNumber,deviceName,") && text.contains("C02TEST") && !text.contains("CANARY"))
     }
 
+    /// A device, a user and a group keep a listed raw field as Mosyle sent it, an object or a list included, and the CSV
+    /// writes one as JSON: a member under a sensitive key inside it is withheld by the CSV (`ExportPolicy.withholdingNested`).
+    @Test func aSensitiveKeyNestedUnderAListedFieldIsWithheld() {
+        let device = MosyleAdapter.device(["serial_number": .string("C02TEST"), "asset_tag": .object(["activation_bypass_code": .string("CANARY-1")]),
+                                           "username": .array([.object(["password": .string("CANARY-2")])])])
+        let user = MosyleAdapter.user(["iduser": .string("U1"), "name": .object(["password": .string("CANARY-3")])])
+        let group = MosyleAdapter.group(["idusergroup": .string("G1"), "name": .object(["token": .string("CANARY-4")])], kind: "userGroups")
+        for (item, columns) in [(device, ExportPolicy.mosyleDevices), (user, ExportPolicy.mosyleUsers), (group, ExportPolicy.mosyleGroups)] {
+            let text = CSV.text([CSV.Item(item)], columns: columns)
+            #expect(!text.contains("CANARY") && text.contains(ExportPolicy.withheld), "\(text)")
+        }
+    }
+
     @Test func theReconciliationCSVIsAbapitsRows() {
         let report = Reconciliation(apple: [Resource(type: "orgDevices", id: "C02A", attributes: ["status": .string("ASSIGNED")])],
                                     mosyle: [Resource(type: "orgDevices", id: "c02a", attributes: ["osVersion": .string("27.0")]),

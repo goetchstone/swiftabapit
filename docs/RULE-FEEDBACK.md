@@ -27,6 +27,18 @@ its entries on parity copying the reference's defects, the reviewer's checkout c
 stacked PRs closing, invisible characters from an editing tool and the wrong GitHub account all apply
 here and are already wired into the skills.
 
+## 2026-11-28 — The export denylist read a column's name, not the keys inside its value
+- **What happened:** a review found a sensitive key inside a listed column's object or list value written to the CSV unchecked
+  ([failure log](failure-log/2026-11-28-a-listed-column-carried-keys-nobody-listed.md)). The 2026-11-11 entry's "next to hold" lists were
+  not yet held, nor were the Mosyle device adapter or Apple's `phoneNumbers` and `roleOuList`.
+- **Invariant in force:** #11 (an export is an allowlist, with a denylist as the second defence).
+- **Why it didn't hold:** wrong layer: the allowlists and the denylist read top-level key names.
+- **Would a rule have caught it?** Only if enforced differently: every allowlisted adapter's and export's canary test also puts a
+  container holding a canary under a listed key.
+- **Enforcement home if changed:** tripwire test. `aSensitiveKeyInsideACellIsWithheld` and `aSensitiveKeyNestedUnderAListedFieldIsWithheld`
+  hold the denylist inside a cell. Still open: scalar-only device, user and group adapters with generated parity cases, and cutting
+  `phoneNumbers` and `roleOuList` items to their documented keys.
+
 ## 2026-11-28 — A review's "could not check" list had no home, and a race fix was tested in one order
 - **What happened:** PR #17's credential reviewer listed an unverified Keychain race under "What I could not check". The
   PR body, the failure-log entry and the runbook carried its findings and not that list. A later re-read found

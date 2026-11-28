@@ -28,6 +28,24 @@ struct ExportPolicyTests {
     /// The first row (CR LF is one `Character`).
     static func header(_ text: String) -> String { String(text.prefix { $0 != "\r\n" }) }
 
+    /// The denylist inside a cell: a listed column's value that is an object, or a list of objects, is written as JSON, and
+    /// a member under a sensitive key, at any depth, is withheld there (RULE-FEEDBACK 2026-11-11, "an allowlist of keys
+    /// trusted the values under them": a canary under a listed key, as a container). `null` stays `null`.
+    @Test func aSensitiveKeyInsideACellIsWithheld() {
+        let items = [CSV.Item(id: "u1", attributes: [
+            "phoneNumbers": .array([.object(["number": .string("555"), "token": .string("CANARY-A")])]),
+            "assetTag": .object(["activation_bypass_code": .string("CANARY-B"), "label": .string("kept"),
+                                 "inner": .array([.object(["Wifi_Password": .string("CANARY-C"), "apiKey": .null])])]),
+        ])]
+        let text = CSV.text(items, columns: Self.columns(["phoneNumbers", "assetTag"]))
+        #expect(!text.contains("CANARY"), "\(text)")
+        #expect(text.contains("555") && text.contains("kept") && text.contains(ExportPolicy.withheld), "\(text)")
+        #expect(text.contains("\"\"apiKey\"\":null"), "\(text)")
+        // A cell with no sensitive key inside is written as it was.
+        let plain = [CSV.Item(id: "u2", attributes: ["phoneNumbers": .array([.object(["number": .string("555"), "type": .string("WORK")])])])]
+        #expect(Self.bytes(CSV.text(plain, columns: Self.columns(["phoneNumbers"]))) == Self.bytes(CSV.write(plain, columns: ["phoneNumbers"])))
+    }
+
     @Test func anExportWritesOnlyItsColumnsInItsOrder() {
         let items = [CSV.Item(id: "C02X", attributes: ["deviceModel": .string("Mac mini (M4)"), "unlisted": .string("harmless"),
                                                        "serialNumber": .string("C02X"), "color": .string("SILVER")])]

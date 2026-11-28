@@ -1,3 +1,4 @@
+import AppleModels
 import Foundation
 import JSONAPI
 
@@ -26,12 +27,22 @@ public enum CSV {
     /// never leaves). The policy's denylist still drops a listed column that must not leave (the second defence),
     /// with or without `includeNotByDefault`, which only lets `ExportPolicy.notByDefault` through. A column is
     /// written once, compared by code point as `union` compares Apple's keys.
+    /// The allowlist names top-level keys only: a listed column whose value is an object, or a list of objects, is written
+    /// as JSON with every key inside it. The denylist is read inside the cell too (`ExportPolicy.withholdingNested`): a member
+    /// under a sensitive key, at any depth, is written as `ExportPolicy.withheld`. Any other key inside a cell is written.
     public static func text(_ items: [Item], columns: ExportPolicy.Columns, includeNotByDefault: Bool = false) -> String {
         var kept: [String] = [], seen: Set<[UInt8]> = []
         for key in columns.names where ExportPolicy.permits(key, includeNotByDefault: includeNotByDefault) {
             if seen.insert(Array(key.utf8)).inserted { kept.append(key) }
         }
-        return write(items, columns: kept)
+        // The denylist one level down: a listed column's value may be an object or a list of objects, which `cell` writes
+        // whole as JSON, its keys with it. A member under a sensitive key is withheld there too.
+        let shown = items.map { item in
+            var attributes = JSONObject()
+            for key in kept { if let value = item.attributes[key] { attributes[key] = ExportPolicy.withholdingNested(value) } }
+            return Item(id: item.id, attributes: attributes)
+        }
+        return write(shown, columns: kept)
     }
 
     /// abapit's columns, the union of the items' keys in first-seen order, compared by code point as Python
@@ -155,7 +166,7 @@ public enum ExportPolicy {
 
     /// The Devices view's export (Phase 1b review M2): the table's columns (serial, model, family, status,
     /// added), then the rest of Apple's documented `OrgDevice` attributes in `OrgDevice.fields` order. Nothing
-    /// here is secret; a key Apple adds later is not exported until it is listed here. The table's Service
+    /// here is secret; a top-level key Apple adds later is not exported until it is listed here. The table's Service
     /// column isn't an attribute.
     public static let devices = Columns([
         "serialNumber", "deviceModel", "productFamily", "status", "addedToOrgDateTime",
@@ -208,6 +219,25 @@ public enum ExportPolicy {
     static func isNotByDefault(_ key: String) -> Bool {
         let folded = Array(fold(key).utf8)
         return notByDefault.contains { Array(fold($0).utf8) == folded }
+    }
+
+    /// What stands where a member inside a cell is withheld: the words the payload mask already writes (`AuditEvent.withheld`),
+    /// so a value it withheld first is not worded twice.
+    static let withheld = AuditEvent.withheld
+
+    /// `value` with every member of an object inside it, at any depth, whose key `isSensitive` replaced by `withheld`
+    /// (`null` stays): `permits` reads a column's name, and a listed column's value can be an object or a list of them.
+    static func withholdingNested(_ value: JSONValue) -> JSONValue {
+        switch value {
+        case .array(let items):
+            return .array(items.map(withholdingNested))
+        case .object(let object):
+            var out = JSONObject()
+            for (key, inner) in object { out[key] = isSensitive(key) && inner != .null ? .string(withheld) : withholdingNested(inner) }
+            return .object(out)
+        case .null, .bool, .number, .string:
+            return value
+        }
     }
 
     /// Whether a listed column may be written.
