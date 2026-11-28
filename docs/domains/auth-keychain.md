@@ -102,7 +102,8 @@ On an ad-hoc build every data-protection call is expected to fail with `errSecMi
   `MemoryStore` can't show either: its inventory reads the items themselves. `OrgsModel` closes it from above: a save
   that finds its org gone removes by item again, and `remove` repeats its removal while a save finished a write
   meanwhile (failure-log 2026-11-28). Anything new that stores under an org id outside `OrgsModel.save`, `saveMosyle`
-  and `remove` reopens it.
+  and `remove` reopens it. The repeat stops after three passes and keeps the org. Settings' list of credentials under no
+  organization reads the index, so it can't list an item that outlived its index entry.
 - **The PEM text can't be wiped.** `KeyImport` zeroes its read buffer, but the `String` copies it parses
   live until Swift frees them. Accepted: the key leaves memory for the Keychain at once.
 - **The session counts sleep**: `ContinuousClock`, not `SuspendingClock` (GamGUI failure-log

@@ -53,8 +53,9 @@ public final class MemoryStore: SecretStore {
         var keyHold = KeyHold()
         var writeHold = KeyHold()
         var deleteHoldKind: VaultItem.Kind?
-        var deleteHoldReleased = false
+        var deleteReleases = 0
         var deleteWaiting = 0
+        var deletesHeld = 0
     }
 
     private struct KeyHold { var armed = false, released = false, waiting = 0 }
@@ -92,9 +93,12 @@ public final class MemoryStore: SecretStore {
 
     /// The next `delete` of `kind` waits off the caller's thread until `releaseDeleteHold()`, as `holdNextWrite` does for a
     /// write: a test holds a removal inside `Vault.remove(org:)`, after the kinds before `kind` in `removalOrder` are gone.
-    public func holdNextDelete(of kind: VaultItem.Kind) { state.withLock { $0.deleteHoldKind = kind; $0.deleteHoldReleased = false } }
-    public func releaseDeleteHold() { state.withLock { $0.deleteHoldReleased = true } }
+    public func holdNextDelete(of kind: VaultItem.Kind) { state.withLock { $0.deleteHoldKind = kind } }
+    /// Lets the delete waiting now go. A hold armed again before this call (a second pass of a removal) is not released by it.
+    public func releaseDeleteHold() { state.withLock { $0.deleteReleases += 1 } }
     public var deletesWaiting: Int { state.withLock { $0.deleteWaiting } }
+    /// Deletes held so far, released or not: a test waiting for a removal's next pass counts them.
+    public var deletesHeld: Int { state.withLock { $0.deletesHeld } }
 
     /// Reads and signatures so far: what a session would have prompted for.
     public var useCount: Int { state.withLock { $0.uses } }
@@ -170,15 +174,16 @@ public final class MemoryStore: SecretStore {
     }
 
     package func delete(_ item: VaultItem) throws {
-        let held = state.withLock { state -> Bool in
-            guard state.deleteHoldKind == item.kind else { return false }
+        let ticket = state.withLock { state -> Int? in
+            guard state.deleteHoldKind == item.kind else { return nil }
             state.deleteHoldKind = nil
             state.deleteWaiting += 1
-            return true
+            state.deletesHeld += 1
+            return state.deleteReleases
         }
-        if held {
+        if let ticket {
             let deadline = ContinuousClock.now.advanced(by: Self.keyHoldLimit)
-            while !state.withLock({ $0.deleteHoldReleased }), ContinuousClock.now < deadline { usleep(500) }
+            while state.withLock({ $0.deleteReleases }) == ticket, ContinuousClock.now < deadline { usleep(500) }
             state.withLock { $0.deleteWaiting -= 1 }
         }
         try state.withLock { state in

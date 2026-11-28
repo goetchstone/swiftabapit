@@ -33,11 +33,11 @@ here and are already wired into the skills.
   that the nearest order a test can drive is a real defect: a removal that finishes after a save left the save's
   credentials behind (failure-log 2026-11-28, "a removal that finished after an edit left the edit's credentials
   behind"). The fix for the review's M2 had been tested with the removal finishing first only.
-- **Invariant in force:** none numbered. `pre-commit` item 13 ("fix each real finding with a test") and `end-of-session`
-  item 5 ("deferred work is written in the PR").
+- **Invariant in force:** none — new shape. `pre-commit` item 13 ("fix each real finding with a test") and `end-of-session`
+  item 5 ("deferred work is written in the PR") come nearest.
 - **Why it didn't hold:** not covered. What a reviewer could not check is neither a finding to fix nor work the session
   deferred, so neither rule names it.
-- **Would a rule have caught it?** yes, if stated: what a reviewer could not check goes into the PR's live checks or the
+- **Would a rule have caught it?** yes but unworded: what a reviewer could not check goes into the PR's live checks or the
   area's runbook, in the reviewer's words; and a fix for a race gets a test for each side finishing last.
 - **Enforcement home if changed:** skill (`pre-commit` item 13 and the review brief).
 

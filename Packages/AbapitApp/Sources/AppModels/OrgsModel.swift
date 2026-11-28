@@ -786,11 +786,17 @@ public final class OrgsModel {
             // A save that finished a Keychain write while these were being removed wrote after its kind was removed: remove
             // again until none landed meanwhile, so nothing stays under an id no org has. A save still inside its write
             // finds the org gone afterwards and removes its own (`saveMosyle`, `save`). No await between the last
-            // comparison and `store.remove` below.
-            var seen: Int
+            // comparison and `store.remove` below. Bounded: edits that keep finishing writes through three passes leave the
+            // organization in place, as a refused Keychain removal does, and say so.
+            var seen: Int, passes = 0
             repeat {
+                passes += 1
                 seen = credentialWrites[id, default: 0]
                 try await vault.remove(org: id)
+                if passes >= 3, credentialWrites[id, default: 0] != seen {
+                    throw SaveFailure.refused("An edit of this organization finished saving credentials while it was being removed, again and again: "
+                                              + "it was not removed. Remove it again.")
+                }
             } while credentialWrites[id, default: 0] != seen
         }
         // The Mosyle org the active Apple org is paired with is on screen too: removing it clears what was read from it.
