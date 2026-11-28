@@ -1,4 +1,4 @@
-import AppleModels
+@testable import AppleModels
 import JSONAPI
 import Testing
 @testable import Reports
@@ -198,9 +198,7 @@ struct ExportPolicyTests {
     /// bypass code, invariant 11's first), `assertion` and `unlockpin` with nothing holding the two lists to each other
     /// (verifier round 2).
     @Test func aProfileMasksEveryStemCSVWithholds() {
-        // `authorization` is the CSV's stem and not a profile's: a TCC payload's `Authorization` is `Allow` or `Deny`, shown (a profile
-        // masks an HTTP header's `Authorization` by where it stands, `ProfileSchemaContractTests`).
-        for stem in ExportPolicy.sensitiveStems where stem != "authorization" {
+        for stem in ExportPolicy.sensitiveStems where !ProfileSecrets.csvOnlyStems.contains(stem) {
             for key in [stem, "Device_\(stem)_x"] {
                 guard case .plist(let text, let masked, _) = ProfileText("<plist version=\"1.0\"><dict><key>\(key)</key><string>canary-value</string></dict></plist>") else {
                     Issue.record("\(key) not shown as a plist")

@@ -247,8 +247,13 @@ public enum ExportPolicy {
             for (key, inner) in object { out[key] = isSensitive(key) && inner != .null ? .string(withheld) : withholdingNested(inner, depth: depth + 1) }
             return .object(out)
         case .string(let text):
-            guard let first = text.utf8.first(where: { !jsonBlanks.contains($0) }), first == UInt8(ascii: "{") || first == UInt8(ascii: "["),
-                  let parsed = JSONValue.parse(text), parsed.object != nil || parsed.array != nil else { return value }
+            guard let first = text.utf8.first(where: { !jsonBlanks.contains($0) }), first == UInt8(ascii: "{") || first == UInt8(ascii: "[")
+            else { return value }
+            // Not JSON, as Python's `str()` of an object or a list is not (single quotes: Mosyle's id and serial are taken so, held to
+            // abapit's goldens): withheld whole if it holds a sensitive stem, else written byte for byte (`[draft] note`, `{x}`).
+            guard let parsed = JSONValue.parse(text), parsed.object != nil || parsed.array != nil else {
+                return isSensitive(text) ? .string(withheld) : value
+            }
             let walked = withholdingNested(parsed, depth: depth + 1)
             return walked == parsed ? value : .string(walked.jsonText)
         case .null, .bool, .number:
@@ -258,8 +263,10 @@ public enum ExportPolicy {
 
     private static let jsonBlanks: Set<UInt8> = [0x20, 0x09, 0x0A, 0x0D]
 
-    /// Whether an id cell is a container's text (`str()` of an object or a list, as `MosyleAdapter` takes an id from what
-    /// Mosyle sent, held to abapit's goldens): it may hold a secret, and is withheld whole.
+    /// Whether an id cell is a container's text (`str()` of an object or a list, as `MosyleAdapter` takes an id from what Mosyle
+    /// sent, held to abapit's goldens): it may hold a secret, and is withheld whole, whatever it says. The stem rule in
+    /// `withholdingNested` covers every other cell; an id keeps this stronger one, whose false positive is an id that starts with
+    /// a bracket, as `[Contractor] Pat` does.
     static func idHoldsAContainer(_ id: String) -> Bool {
         guard let first = id.utf8.first(where: { !jsonBlanks.contains($0) }) else { return false }
         return first == UInt8(ascii: "{") || first == UInt8(ascii: "[")

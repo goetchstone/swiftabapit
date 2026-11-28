@@ -358,6 +358,9 @@ enum ProfileSecrets {
                         "apikey", "recoverykey", "escrow", "challenge", "bearer", "jwt", "psk", "sharedkey", "encryptionkey",
                         "clientkey", "accesskey", "licensekey", "bypass", "assertion", "unlockpin", "unlockcode", "accesscode", "wepkey",
                         "clientidentifier", "signingkey"]
+    /// Stems the CSV denylist holds that a profile does not: a TCC payload's `Authorization` is `Allow` or `Deny`, shown, and an HTTP
+    /// header's is masked by where it stands. `aProfileMasksEveryStemCSVWithholds` skips these.
+    static let csvOnlyStems = ["authorization"]
     /// A secret by its own word, or as the folded key's ending: too short to find inside a longer word.
     static let secretWords = ["pin", "pw", "puk"]
     /// A secret only as the folded key's ending: IKEv2's post-quantum pre-shared key `PPK`, as a string (review M-2: only its

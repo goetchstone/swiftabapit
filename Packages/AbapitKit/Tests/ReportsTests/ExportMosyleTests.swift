@@ -63,6 +63,18 @@ struct ExportMosyleTests {
         #expect(CSV.text([CSV.Item(MosyleAdapter.device(["serial_number": .string("C02TEST")]))], columns: ExportPolicy.mosyleDevices).contains("C02TEST"))
     }
 
+    /// A Python `str()` of an object is not JSON (single quotes), so the JSON-text walk skips it: a stem inside withholds the cell,
+    /// whatever its column (the reconciliation's `serial` is a Mosyle id); a bracketed or braced note with none is written as it was.
+    @Test func aContainerReprInAnyColumnIsWithheldByItsStems() {
+        let row = Reconciliation(apple: [], mosyle: [MosyleAdapter.device(["serial_number": .object(["token": .string("CANARY-ID")])])]).rows
+        let text = Reconciliation.csv(row)
+        #expect(!text.contains("CANARY") && text.contains(ExportPolicy.withheld), "\(text)")
+        let other = [CSV.Item(id: "i1", attributes: ["a": .string("{'password': 'CANARY-X'}"), "b": .string("[{'Api_Key': 'CANARY-Y'}]"),
+                                                     "c": .string("[draft] note"), "d": .string("{x}"), "e": .string("[Contractor] Pat")])]
+        let kept = CSV.text(other, columns: ExportPolicy.Columns(["a", "b", "c", "d", "e"]))
+        #expect(!kept.contains("CANARY") && kept.contains("[draft] note") && kept.contains("{x}") && kept.contains("[Contractor] Pat"), "\(kept)")
+    }
+
     @Test func theReconciliationCSVIsAbapitsRows() {
         let report = Reconciliation(apple: [Resource(type: "orgDevices", id: "C02A", attributes: ["status": .string("ASSIGNED")])],
                                     mosyle: [Resource(type: "orgDevices", id: "c02a", attributes: ["osVersion": .string("27.0")]),
