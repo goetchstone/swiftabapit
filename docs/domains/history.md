@@ -1089,6 +1089,14 @@ screenshot run.
   then letters and numbers by general category, less the modifier letters NFKD leaves) holds a secret stem.
   `notByDefault` is read folded the same way and matched whole, so `last_connected_ip` stays out unasked as
   `lastConnectedIp` does, and `lastConnectedIpCount` isn't held back.
+  The allowlist names top-level keys: a listed column whose value is an object or a list of objects (a user's `phoneNumbers` and
+  `roleOuList`; a Mosyle device, user or group field sent as one) is written as JSON with every key inside it. `CSV.text` reads the
+  denylist inside the cell too (`ExportPolicy.withholdingNested`): a member under a sensitive key, at any depth, is written as
+  `AuditEvent.withheld`, a string that holds JSON text of an object or a list is read and walked the same way, and an id cell that
+  is a container's text (Mosyle's adapters take an id as Python's `str()`, held to the goldens) is withheld whole. Any other string cell that starts with `{` or `[` and is not JSON (Python's `str()` of an object, as the reconciliation's `serial` is) is withheld whole if it holds a stem and written as it was if not; an id that starts with a bracket (`[Contractor] Pat`) is withheld whether or not it holds one, a known false positive. Still open: a key
+  inside a cell whose name holds no stem is written (`key` and `pin` alone are not stems: keyboard, monkey, pinned and shipping would
+  go, and a Unicode look-alike the fold doesn't map is not read as its letter), and `MosyleAdapter.device`, `user` and `group` keep a
+  container as sent (RULE-FEEDBACK 2026-11-11 and 2026-11-28).
 - **The writer works by Unicode scalar**, as Python's `csv` does: quoting is decided by a `,`, `"`, CR or LF
   scalar, and every `"` scalar is doubled.
 - **The formula guard** is abapit's (a tab, a CR or `=+-@` first) plus a listed deviation: a cell whose first
