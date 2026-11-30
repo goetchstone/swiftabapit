@@ -254,7 +254,11 @@ org editor's save).
   (`WebhookURL.maskingURLs`), and a string of JSON text (an object or a list, a payload sent as a string) is read, walked
   the same way and written back as JSON text when the walk changed it. Past `AuditEvent.maskDepth` (32) levels a value is
   withheld whole. Of the common attributes, `subjectName` and `actorName` have every URL in them masked (a webhook's event
-  may name it by its URL); the rest are Apple's words and ids, left as they came. Held by
+  may name it by its URL); the rest are Apple's words and ids, left as they came. A list or an object under any common attribute is
+  withheld whole, as a one-item list holding `AuditEvent.withheld` (`aContainerUnderACommonAttributeIsWithheld`), and a common
+  string that starts with `{` or `[` is read as a payload string is (`AuditEvent.containerText`): JSON text walked, and text that
+  is not JSON (Python's `str()` of an object) withheld when it holds a stem, else left as it was
+  (`aContainerTextUnderACommonAttributeIsReadForSecrets`). Held by
   `aWebhookURLInAnEventShowsOnlyWhereItGoes`, `thePayloadMaskWalksEverythingApplesSent`,
   `anAuditPayloadWithholdsEveryKeyCSVWithholds`, `theAuditCSVShowsNoURLInANameRaw` and, on the app side,
   `ActivityTests.aURLInAnEventShowsOnlyWhereItGoes` (the contract-2.8 review's M2 and L1: the mask read one level of a
@@ -447,6 +451,8 @@ copy with it withheld and keeps what Apple sent at `package` (`asSent`), and pri
 - **A webhook** (`Webhook`): `url` as its destination; every attribute it doesn't read (`fields` is
   `Webhook.Attributes`), `secret` included, withheld as `Webhook.withheld` with its key kept, so the acceptance pass
   counts `secret` as an unknown key and never prints it; an attribute Apple adds may be the secret by another name.
+  A list or an object under an attribute it reads, and anything but a list of strings under `eventTypes`, is withheld whole;
+  a string holding JSON text or a container's repr is read as an event's is (`AuditEvent.containerText`).
 - **A delivery** (`WebhookDelivery`): `request.url` as `WebhookURL.shown` shows it; `response.body` withheld (`hasBody`
   says whether the receiver said anything; Apple keeps a body only for an answer that isn't 2xx); every other key of
   `request` or `response` withheld, `httpStatusCode` kept; a `request` or `response` that isn't an object withheld whole and
@@ -456,7 +462,11 @@ copy with it withheld and keeps what Apple sent at `package` (`asSent`), and pri
   string is withheld whole; `asSent` keeps it raw. The contract-2.8 review's M1: only `request` and `response` were
   withheld, so an unknown attribute and a token quoted in the message went out in every description, dump and mirror
   (`aDeliveryWithholdsItsURLAndTheReceiversWords`, and the app side's `BoundaryTests.aDeliveryHandsTheAppNoTokenOrHeader`).
-- **An event** (`WebhookEvent`): public as it came. Its `payload` names a device by serial and a service by id, the
+  A list or an object under an attribute it reads, or under `httpStatusCode`, is withheld whole; a string holding JSON text or a
+  container's repr is read as an event's is.
+- **An event** (`WebhookEvent`): its `payload` public as it came; every attribute this version doesn't read is withheld as
+  `WebhookEvent.withheld`, its key kept, and a list or an object under one it reads is withheld whole
+  (`aReadAttributeOfAnotherShapeIsWithheld`); a string under one it reads is read as an audit event's is. Its `payload` names a device by serial and a service by id, the
   organization's own data as an audit event's is; `WebhookPayload` reads it, wrapped in `data` (the guide's examples, the
   POST body) or not (the guide's prose). A field is read only where its type documents it (`WebhookPayloadType.fields`,
   `.relationships`), the rest counted as `unreadKeys` (`payload.`, `attributes.`, `relationships.`), a wrapped payload's

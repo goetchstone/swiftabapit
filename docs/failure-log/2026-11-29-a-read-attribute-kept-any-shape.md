@@ -1,0 +1,18 @@
+# 2026-11-29 — A read attribute kept a value of any shape
+
+- **Symptom:** a review found that a list or an object under any of an audit event's 12 common attributes was kept as it came (a
+  webhook URL in one reached the Activity inspector and its CSV), that `Webhook` and `WebhookDelivery` kept a list or an object
+  under an attribute they read, and that `WebhookEvent` withheld nothing, an attribute Apple adds later included. A string holding
+  JSON text, or Python's `str()` of an object, under such an attribute was not read either. The webhook views are shown by no
+  screen yet; the Activity inspector and CSV are. Nothing was seen from a tenant.
+- **Cause:** each mask was written per key and trusted the value's type: the common attributes were masked only as strings
+  named `subjectName` or `actorName`, the webhook views kept what they read whatever its shape, and the event stored its
+  resource untouched.
+- **Why not caught:** every canary sat in a string, under a key the mask expected.
+- **Fix:** PRLINK. A list or an object under a common attribute, or under a webhook or delivery attribute that is a scalar in
+  Apple's contract, is withheld whole (`eventTypes` keeps a list of strings); an event withholds what it doesn't read, `payload`
+  excepted; a string that starts with `{` or `[` is read through `AuditEvent.containerText`, as a payload string is. The stems
+  and the depth bound are the CSV's.
+- **Prevention:** `aContainerUnderACommonAttributeIsWithheld`, `aContainerTextUnderACommonAttributeIsReadForSecrets`,
+  `aReadAttributeOfAnotherShapeIsWithheld` and `aContainerTextUnderAReadAttributeIsReadForSecrets`, with the mutants in the PR.
+  Not closed: a string where Apple documents a flag, a number or a date still shows as sent, as an unknown enum value does.

@@ -170,6 +170,58 @@ struct WebhookTests {
         return WebhookEvent(resource: Resource(type: "webhookEvents", id: "E1", attributes: attributes))
     }
 
+    /// A read attribute in another shape than Apple documents (a list or an object where a string, a flag or a date goes; a
+    /// list of event types holding anything but strings) is withheld whole, and an event withholds what it doesn't read, as
+    /// a webhook and a delivery do: a canary under a key each view reads, as a container (failure-log 2026-11-11, "a
+    /// guessed field kept a value of any shape").
+    @Test func aReadAttributeOfAnotherShapeIsWithheld() {
+        let canary: JSONValue = .object(["secret": .string("CANARY"), "list": .array([.string("https://hooks.example.com/CANARY")])])
+        var attributes = JSONObject()
+        for field in Webhook.fields { attributes[field] = canary }
+        attributes["eventTypes"] = .array([.string("ORG_DEVICE_ATTRIBUTE_CHANGED"), canary])
+        let webhook = Self.webhook(attributes)
+        for field in Webhook.fields where field != "url" { #expect(webhook.attributes[field] == .string(Webhook.withheld), "\(field)") }
+        #expect(webhook.attributes["url"] == .string(WebhookURL.withheld) && webhook.eventTypes == nil && webhook.misreadLists == ["eventTypes"])
+        // A list of strings is a list of event types, as it was.
+        #expect(Self.webhook(["eventTypes": .array([.string("ORG_DEVICE_FUTURE")])]).eventTypes == [.unknown("ORG_DEVICE_FUTURE")])
+
+        var sent = JSONObject()
+        for field in WebhookDelivery.fields { sent[field] = canary }
+        sent["request"] = .array([canary])
+        sent["response"] = .object(["httpStatusCode": canary, "body": .string("CANARY")])
+        let delivery = Self.delivery(sent)
+        for field in ["createdDateTime", "deliveryState", "redelivery", "sentDateTime", "errorMessage", "request"] {
+            #expect(delivery.attributes[field] == .string(WebhookDelivery.withheld), "\(field)")
+        }
+        #expect(delivery.attributes["response"] == .object(["httpStatusCode": .string(WebhookDelivery.withheld), "body": .string(WebhookDelivery.withheld)]))
+        #expect(delivery.response?.statusCode == nil && delivery.misreadObjects == ["request"])
+
+        let event = WebhookEvent(resource: Resource(type: "webhookEvents", id: "E1", attributes: [
+            "payload": canary, "eventType": canary, "isPingEvent": .bool(true), "signature": .string("CANARY"), "requestHeaders": canary, "future": .null,
+        ]))
+        #expect(event.attributes["signature"] == .string(WebhookEvent.withheld) && event.attributes["requestHeaders"] == .string(WebhookEvent.withheld))
+        #expect(event.attributes["payload"] == .array([.string(WebhookEvent.withheld)]) && event.payloadProblem == .notAString)
+        #expect(event.eventType == nil && event.isPing == true && event.attributes["future"] == .null)
+        #expect(event.unreadAttributes == ["signature", "requestHeaders", "future"])
+        for text in [JSONValue.dumps(.object(webhook.attributes)), "\(webhook)", JSONValue.dumps(.object(delivery.attributes)), "\(delivery)",
+                     JSONValue.dumps(.object(event.attributes)), "\(event)", String(reflecting: event)] {
+            #expect(!text.contains("CANARY"), "\(text)")
+        }
+    }
+
+    /// A string under an attribute a webhook, a delivery or an event reads that holds JSON text or a container's repr is read for
+    /// secrets as an audit event's is: withheld when it holds a stem, as it was when it holds none. A string `payload` stays public.
+    @Test func aContainerTextUnderAReadAttributeIsReadForSecrets() {
+        let repr: JSONValue = .string("{'password': 'CANARY'}")
+        let webhook = Self.webhook(["name": repr, "updatedDateTime": .string("[draft] note")])
+        #expect(webhook.attributes["name"] == .string(Webhook.withheld) && webhook.attributes["updatedDateTime"] == .string("[draft] note"))
+        let delivery = Self.delivery(["deliveryState": repr, "errorMessage": .string("{\"token\":\"CANARY\"}")])
+        #expect(delivery.attributes["deliveryState"] == .string(WebhookDelivery.withheld))
+        #expect(!JSONValue.dumps(.object(delivery.attributes)).contains("CANARY"))
+        let event = WebhookEvent(resource: Resource(type: "webhookEvents", id: "E1", attributes: ["eventType": repr, "payload": repr]))
+        #expect(event.attributes["eventType"] == .string(WebhookEvent.withheld) && event.attributes["payload"] == repr)
+    }
+
     /// The guide's examples read typed, wrapped in `data` or not: the device, the service it moved to, the coverage that
     /// changed, a ping's time, each payload type the `WebhookEventType` it matches, and nothing unread.
     @Test func theGuidesEventsReadTyped() throws {

@@ -345,6 +345,42 @@ struct AuditEventTests {
         #expect(Self.event("DEVICE_ASSIGNED_TO_SERVER").subjectName == "C02TEST0001" && Self.event("DEVICE_ASSIGNED_TO_SERVER").actorName == "abapit key")
     }
 
+    /// A common attribute is a string in Apple's contract. A list or an object under one is withheld whole, in the resource,
+    /// the description and so the inspector and the CSV: a canary under a key the mask reads as a common attribute, as a
+    /// container (failure-log 2026-11-11, "a guessed field kept a value of any shape").
+    @Test func aContainerUnderACommonAttributeIsWithheld() throws {
+        let canary = "https://hooks.example.com/T0/B0/CANARYTOKEN"
+        var attributes = JSONObject()
+        for field in AuditEvent.fields { attributes[field] = .array([.string(canary), .object(["url": .string(canary)])]) }
+        attributes["actorName"] = .object(["name": .string(canary)])
+        let event = AuditEvent(resource: Resource(type: "auditEvents", id: "e1", attributes: attributes))
+        for field in AuditEvent.fields { #expect(event.attributes[field] == .array([.string(AuditEvent.withheld)])) }
+        for text in [JSONValue.dumps(.object(event.attributes)), String(describing: event), String(reflecting: event)] {
+            #expect(!text.contains("CANARY"))
+        }
+        // The typed reads see what they saw: not a string.
+        #expect(event.subjectName == nil && event.actorName == nil && event.type == nil && event.payloadProblems == [.namedKeyNotAString])
+        // A scalar stays as it came.
+        let scalar = AuditEvent(resource: Resource(type: "auditEvents", id: "e2", attributes: ["subjectName": .number("7"), "actorName": .bool(true), "groupId": .null]))
+        #expect(scalar.attributes["subjectName"] == .number("7") && scalar.attributes["actorName"] == .bool(true) && scalar.attributes["groupId"] == .null)
+    }
+
+    /// A common attribute that is a string holding JSON text of an object or a list is read and walked; a bracketed or braced
+    /// string that is not JSON (Python's `str()` of an object) is withheld when it holds a stem and shown as it was when it
+    /// holds none. A URL in `groupId` is still shown raw (`aWebhookURLInAnEventShowsOnlyWhereItGoes`).
+    @Test func aContainerTextUnderACommonAttributeIsReadForSecrets() {
+        let event = AuditEvent(resource: Resource(type: "auditEvents", id: "e1", attributes: [
+            "subjectName": .string("{\"token\":\"CANARY-1\",\"label\":\"kept\"}"),
+            "actorName": .string("[{'Api_Key': 'CANARY-2'}]"),
+            "groupId": .string("{'passphrase': 'CANARY-3'}"),
+            "category": .string("[draft] note"), "outcome": .string("{x}"),
+        ]))
+        let text = JSONValue.dumps(.object(event.attributes))
+        #expect(!text.contains("CANARY") && text.contains("kept"), "\(text)")
+        #expect(event.attributes["actorName"] == .string(AuditEvent.withheld) && event.attributes["groupId"] == .string(AuditEvent.withheld))
+        #expect(event.attributes["category"] == .string("[draft] note") && event.attributes["outcome"] == .string("{x}"))
+    }
+
     /// The payload mask walks every object and list, at any depth, of any attribute but the common ones: a string that is a
     /// URL, or holds one, shows only where it goes with its tag, whatever its key; a value under a key holding one of the CSV
     /// denylist's stems is withheld; a payload sent as JSON text is read and walked the same way, and written back as JSON

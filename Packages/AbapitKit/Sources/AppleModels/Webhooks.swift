@@ -169,6 +169,15 @@ public struct Webhook: ResourceView, CustomStringConvertible, CustomDebugStringC
                 attributes[key] = .string(value.string.map(WebhookURL.shown) ?? WebhookURL.withheld)
             } else if !fields.contains(where: { $0.utf8.elementsEqual(key.utf8) }) {
                 attributes[key] = .string(withheld)
+            } else if key.utf8.elementsEqual("eventTypes".utf8) {
+                // A list of strings in Apple's contract: anything else in it, or in its place, is withheld whole.
+                if value.array?.allSatisfy({ $0.string != nil }) != true { attributes[key] = .string(withheld) }
+            } else if value.object != nil || value.array != nil {
+                // A scalar in Apple's contract: a list or an object in its place is withheld whole.
+                attributes[key] = .string(withheld)
+            } else if let text = value.string {
+                // JSON text or a container's repr in a string: walked, or withheld when it holds a stem (`AuditEvent.containerText`).
+                attributes[key] = .string(AuditEvent.containerText(text, marker: withheld))
             }
         }
         return Resource(type: resource.type, id: resource.id, attributes: attributes, relationships: resource.relationships)
@@ -246,9 +255,14 @@ public struct WebhookDelivery: ResourceView, CustomStringConvertible, CustomDebu
             if request || key.utf8.elementsEqual("response".utf8) {
                 attributes[key] = withholding(value, keeping: request ? ["url"] : ["httpStatusCode"], request: request)
             } else if key.utf8.elementsEqual("errorMessage".utf8) {
-                attributes[key] = .string(value.string.map(WebhookURL.maskingURLs(in:)) ?? withheld)
+                attributes[key] = .string(value.string.map { text in let read = AuditEvent.containerText(text, marker: withheld); return read != text ? read : WebhookURL.maskingURLs(in: text) } ?? withheld)
             } else if !fields.contains(where: { $0.utf8.elementsEqual(key.utf8) }) {
                 attributes[key] = .string(withheld)
+            } else if value.object != nil || value.array != nil {
+                // A scalar in Apple's contract (a date, a state, a flag): a list or an object in its place is withheld whole.
+                attributes[key] = .string(withheld)
+            } else if let text = value.string {
+                attributes[key] = .string(AuditEvent.containerText(text, marker: withheld))
             }
         }
         return Resource(type: resource.type, id: resource.id, attributes: attributes, relationships: resource.relationships)
@@ -261,7 +275,8 @@ public struct WebhookDelivery: ResourceView, CustomStringConvertible, CustomDebu
         for (field, inner) in object where inner != .null {
             if request, field.utf8.elementsEqual("url".utf8) {
                 object[field] = .string(inner.string.map(WebhookURL.shown) ?? WebhookURL.withheld)
-            } else if !kept.contains(where: { $0.utf8.elementsEqual(field.utf8) }) {
+            } else if !kept.contains(where: { $0.utf8.elementsEqual(field.utf8) }) || inner.object != nil || inner.array != nil {
+                // A key this version doesn't read, or a kept one (the status code) holding a list or an object.
                 object[field] = .string(withheld)
             }
         }
@@ -301,8 +316,27 @@ public struct WebhookEvent: ResourceView {
     public static let resourceType = "webhookEvents"
     public static let fields = ["createdDateTime", "eventType", "isPingEvent", "payload"]
 
+    /// What stands where an attribute this version doesn't read, or a read one in another shape, is withheld.
+    public static let withheld = "(withheld: this version doesn't read it)"
+
+    /// The event with every attribute this version doesn't read withheld (a signature, the request's headers: as `Webhook`
+    /// and `WebhookDelivery` withhold theirs), and a list or an object where Apple documents a string or a flag withheld,
+    /// still not a string, so `payloadProblem` says what it said. `null` stays; `payload` is the event itself and stays.
     public let resource: Resource
-    public init(resource: Resource) { self.resource = resource }
+    public init(resource: Resource) {
+        var attributes = resource.attributes
+        for (key, value) in resource.attributes where value != .null {
+            if !Self.fields.contains(where: { $0.utf8.elementsEqual(key.utf8) }) {
+                attributes[key] = .string(Self.withheld)
+            } else if value.object != nil || value.array != nil {
+                attributes[key] = .array([.string(Self.withheld)])
+            } else if let text = value.string, !key.utf8.elementsEqual("payload".utf8) {
+                // The payload is the organization's own data and stays as it came; any other string is read as a common one is.
+                attributes[key] = .string(AuditEvent.containerText(text, marker: Self.withheld))
+            }
+        }
+        self.resource = Resource(type: resource.type, id: resource.id, attributes: attributes, relationships: resource.relationships)
+    }
 
     public var created: ISODate? { attributes.date("createdDateTime") }
     /// What changed. A ping has no subscribable type: Apple sends it on request.

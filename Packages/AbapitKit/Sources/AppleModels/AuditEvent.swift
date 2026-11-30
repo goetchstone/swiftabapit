@@ -39,8 +39,21 @@ public struct AuditEvent: ResourceView {
         var attributes = resource.attributes
         for (key, value) in resource.attributes {
             if fields.contains(where: { $0.utf8.elementsEqual(key.utf8) }) {
-                if key.utf8.elementsEqual("subjectName".utf8) || key.utf8.elementsEqual("actorName".utf8), let text = value.string {
-                    attributes[key] = .string(WebhookURL.maskingURLs(in: text))
+                switch value {
+                case .string(let text):
+                    // The names show a URL only where it goes; every common string is read as JSON text or a container's repr.
+                    let read = containerText(text)
+                    if key.utf8.elementsEqual("subjectName".utf8) || key.utf8.elementsEqual("actorName".utf8) {
+                        attributes[key] = .string(read != text ? read : WebhookURL.maskingURLs(in: text))
+                    } else if read != text {
+                        attributes[key] = .string(read)
+                    }
+                case .array, .object:
+                    // Apple documents every common attribute as a string: a list or an object under one is withheld whole,
+                    // still a list, so the typed reads and `payloadProblems` see what they saw (not a string).
+                    attributes[key] = .array([.string(withheld)])
+                case .null, .bool, .number:
+                    break
                 }
             } else {
                 attributes[key] = masked(value, under: key, depth: 0)
@@ -76,14 +89,25 @@ public struct AuditEvent: ResourceView {
     }
 
     /// A string: JSON text of an object or a list (a payload Apple sent as a string) read and walked as one, and written
-    /// back as JSON text when the walk changed it; else every URL in it shown as `WebhookURL.maskingURLs` shows one.
+    /// back as JSON text when the walk changed it; a bracketed or braced text that is not JSON withheld when it holds a stem
+    /// (`containerText`); else every URL in it shown as `WebhookURL.maskingURLs` shows one.
     static func masked(_ text: String, depth: Int) -> String {
-        if let first = text.utf8.first(where: { !jsonBlanks.contains($0) }), first == UInt8(ascii: "{") || first == UInt8(ascii: "["),
-           let parsed = JSONValue.parse(text), parsed.object != nil || parsed.array != nil {
-            let walked = masked(parsed, under: nil, depth: depth + 1)
-            if walked != parsed { return walked.jsonText }
+        let read = containerText(text, depth: depth)
+        // A walked or withheld text has had its URLs masked in the walk; any other is shown as it was, URLs masked.
+        return read != text ? read : WebhookURL.maskingURLs(in: text)
+    }
+
+    /// `text` as it is, but for one that starts with `{` or `[` (after JSON's blanks): JSON text of an object or a list is read,
+    /// walked by `masked(_:under:depth:)` and written back as JSON text when the walk changed it; text that is not JSON (Python's
+    /// `str()` of an object, single-quoted) is `marker` whole when it holds a sensitive stem, as a key is read, and as it was when
+    /// it holds none (`[draft] note`, `{x}`). The walk is `maskDepth` levels deep. No URL is masked here: that is the caller's.
+    static func containerText(_ text: String, depth: Int = 0, marker: String = withheld) -> String {
+        guard let first = text.utf8.first(where: { !jsonBlanks.contains($0) }), first == UInt8(ascii: "{") || first == UInt8(ascii: "[") else { return text }
+        guard let parsed = JSONValue.parse(text), parsed.object != nil || parsed.array != nil else {
+            return holdsASensitiveStem(text) ? marker : text
         }
-        return WebhookURL.maskingURLs(in: text)
+        let walked = masked(parsed, under: nil, depth: depth + 1)
+        return walked != parsed ? walked.jsonText : text
     }
 
     /// Whether `key`, folded as the CSV denylist folds one (`ProfileSecrets.fold`), holds one of `sensitiveStems`, by bytes.
