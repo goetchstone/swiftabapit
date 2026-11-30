@@ -15,4 +15,10 @@
   and the depth bound are the CSV's.
 - **Prevention:** `aContainerUnderACommonAttributeIsWithheld`, `aContainerTextUnderACommonAttributeIsReadForSecrets`,
   `aReadAttributeOfAnotherShapeIsWithheld` and `aContainerTextUnderAReadAttributeIsReadForSecrets`, with the mutants in the PR.
-  Not closed: a string where Apple documents a flag, a number or a date still shows as sent, as an unknown enum value does.
+  The review of the PR added: a URL in an object's key (the walk masked values, never keys), a response's `httpStatusCode` that
+  is not a number, the strings in `eventTypes`, and a withheld container as a one-item list so a withheld state is not read
+  as an unknown enum value.
+  Not closed: a string where Apple documents a flag or a date still shows as sent, as an unknown enum value does; a string
+  that is a secret on its own (`Bearer ...`) under a key that holds no stem is shown, as the CSV shows one; and a
+  `WebhookEvent.payload` is shown exactly as sent, so an attribute Apple adds to it later is not walked (the operator's decision
+  for the webhook screen; no screen shows these views yet).

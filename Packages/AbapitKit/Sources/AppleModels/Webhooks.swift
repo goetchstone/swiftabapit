@@ -171,10 +171,21 @@ public struct Webhook: ResourceView, CustomStringConvertible, CustomDebugStringC
                 attributes[key] = .string(withheld)
             } else if key.utf8.elementsEqual("eventTypes".utf8) {
                 // A list of strings in Apple's contract: anything else in it, or in its place, is withheld whole.
-                if value.array?.allSatisfy({ $0.string != nil }) != true { attributes[key] = .string(withheld) }
+                if let list = value.array, list.allSatisfy({ $0.string != nil }) {
+                    // Each event type is read as a string is: a container's text or a URL in one is not shown.
+                    attributes[key] = .array(list.map { item in
+                        item.string.map { text in
+                            let read = AuditEvent.containerText(text, marker: withheld)
+                            return .string(read != text ? read : WebhookURL.maskingURLs(in: text))
+                        } ?? item
+                    })
+                } else {
+                    attributes[key] = .string(withheld)
+                }
             } else if value.object != nil || value.array != nil {
-                // A scalar in Apple's contract: a list or an object in its place is withheld whole.
-                attributes[key] = .string(withheld)
+                // A scalar in Apple's contract: a list or an object in its place is withheld whole, as a one-item list, so a
+                // withheld state is not read as an unknown enum value.
+                attributes[key] = .array([.string(withheld)])
             } else if let text = value.string {
                 // JSON text or a container's repr in a string: walked, or withheld when it holds a stem (`AuditEvent.containerText`).
                 attributes[key] = .string(AuditEvent.containerText(text, marker: withheld))
@@ -259,13 +270,18 @@ public struct WebhookDelivery: ResourceView, CustomStringConvertible, CustomDebu
             } else if !fields.contains(where: { $0.utf8.elementsEqual(key.utf8) }) {
                 attributes[key] = .string(withheld)
             } else if value.object != nil || value.array != nil {
-                // A scalar in Apple's contract (a date, a state, a flag): a list or an object in its place is withheld whole.
-                attributes[key] = .string(withheld)
+                // A scalar in Apple's contract (a date, a state, a flag): a list or an object in its place is withheld whole, as a
+                // one-item list, so a withheld state is not read as an unknown enum value.
+                attributes[key] = .array([.string(withheld)])
             } else if let text = value.string {
                 attributes[key] = .string(AuditEvent.containerText(text, marker: withheld))
             }
         }
         return Resource(type: resource.type, id: resource.id, attributes: attributes, relationships: resource.relationships)
+    }
+
+    private static func isNumber(_ value: JSONValue) -> Bool {
+        if case .number = value { true } else { false }
     }
 
     /// A request or a response: its keys but `kept` withheld (a request's `url` as `WebhookURL.shown` shows it), the whole
@@ -275,8 +291,10 @@ public struct WebhookDelivery: ResourceView, CustomStringConvertible, CustomDebu
         for (field, inner) in object where inner != .null {
             if request, field.utf8.elementsEqual("url".utf8) {
                 object[field] = .string(inner.string.map(WebhookURL.shown) ?? WebhookURL.withheld)
-            } else if !kept.contains(where: { $0.utf8.elementsEqual(field.utf8) }) || inner.object != nil || inner.array != nil {
-                // A key this version doesn't read, or a kept one (the status code) holding a list or an object.
+            } else if !kept.contains(where: { $0.utf8.elementsEqual(field.utf8) }) || inner.object != nil || inner.array != nil
+                        || (!request && !isNumber(inner)) {
+                // A key this version doesn't read, or a kept one that isn't what Apple documents: a response's status code is a
+                // number, and a list, an object or a string in its place is withheld whole.
                 object[field] = .string(withheld)
             }
         }

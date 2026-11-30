@@ -451,8 +451,9 @@ copy with it withheld and keeps what Apple sent at `package` (`asSent`), and pri
 - **A webhook** (`Webhook`): `url` as its destination; every attribute it doesn't read (`fields` is
   `Webhook.Attributes`), `secret` included, withheld as `Webhook.withheld` with its key kept, so the acceptance pass
   counts `secret` as an unknown key and never prints it; an attribute Apple adds may be the secret by another name.
-  A list or an object under an attribute it reads, and anything but a list of strings under `eventTypes`, is withheld whole;
-  a string holding JSON text or a container's repr is read as an event's is (`AuditEvent.containerText`).
+  A list or an object under an attribute it reads is withheld whole, as a one-item list (a withheld state is not read as an
+  unknown enum value); anything but a list of strings under `eventTypes` is withheld whole, and each string in it is read as an
+  event's is (`AuditEvent.containerText`, URLs masked); a string holding JSON text or a container's repr is read the same way.
 - **A delivery** (`WebhookDelivery`): `request.url` as `WebhookURL.shown` shows it; `response.body` withheld (`hasBody`
   says whether the receiver said anything; Apple keeps a body only for an answer that isn't 2xx); every other key of
   `request` or `response` withheld, `httpStatusCode` kept; a `request` or `response` that isn't an object withheld whole and
@@ -462,8 +463,9 @@ copy with it withheld and keeps what Apple sent at `package` (`asSent`), and pri
   string is withheld whole; `asSent` keeps it raw. The contract-2.8 review's M1: only `request` and `response` were
   withheld, so an unknown attribute and a token quoted in the message went out in every description, dump and mirror
   (`aDeliveryWithholdsItsURLAndTheReceiversWords`, and the app side's `BoundaryTests.aDeliveryHandsTheAppNoTokenOrHeader`).
-  A list or an object under an attribute it reads, or under `httpStatusCode`, is withheld whole; a string holding JSON text or a
-  container's repr is read as an event's is.
+  A list or an object under an attribute it reads is withheld whole, as a one-item list, and so is anything under
+  `httpStatusCode` that isn't a number; a string holding JSON text or a container's repr is read as an event's is. A URL in an
+  object's key is masked as one in a value is (`aURLInAKeyOfJSONTextIsMasked`).
 - **An event** (`WebhookEvent`): its `payload` public as it came; every attribute this version doesn't read is withheld as
   `WebhookEvent.withheld`, its key kept, and a list or an object under one it reads is withheld whole
   (`aReadAttributeOfAnotherShapeIsWithheld`); a string under one it reads is read as an audit event's is. Its `payload` names a device by serial and a service by id, the

@@ -32,8 +32,9 @@ public struct AuditEvent: ResourceView {
 
     /// `resource` with every URL masked, whatever the event's type (the contract-2.8 review's M2, M4 and L1). Of the common
     /// attributes, `subjectName` and `actorName` have every URL in them shown as `WebhookURL.maskingURLs` shows one (a
-    /// webhook's event may name it by its URL: check live); the rest are Apple's words and ids, left as they came. Every
-    /// other attribute (a payload, an unknown one) is walked by `masked`. Errs toward hiding: a URL that holds no secret
+    /// webhook's event may name it by its URL: check live); the rest are Apple's words and ids, shown as they came, but for a
+    /// list or an object (withheld whole: Apple documents each as a string) and a string that holds JSON text or a container's
+    /// repr (`containerText`). Every other attribute (a payload, an unknown one) is walked by `masked`. Errs toward hiding: a URL that holds no secret
     /// shows its host only.
     static func withholding(_ resource: Resource) -> Resource {
         var attributes = resource.attributes
@@ -81,7 +82,8 @@ public struct AuditEvent: ResourceView {
             return .array(items.map { masked($0, under: nil, depth: depth + 1) })
         case .object(let object):
             var walked = JSONObject()
-            for (field, inner) in object { walked[field] = masked(inner, under: field, depth: depth + 1) }
+            // A key can carry a URL as a value can: it is masked as a string is (`{"https://hooks.example.com/T/B/x": 1}`).
+            for (field, inner) in object { walked[WebhookURL.maskingURLs(in: field)] = masked(inner, under: field, depth: depth + 1) }
             return .object(walked)
         case .null, .bool, .number:
             return value

@@ -180,7 +180,11 @@ struct WebhookTests {
         for field in Webhook.fields { attributes[field] = canary }
         attributes["eventTypes"] = .array([.string("ORG_DEVICE_ATTRIBUTE_CHANGED"), canary])
         let webhook = Self.webhook(attributes)
-        for field in Webhook.fields where field != "url" { #expect(webhook.attributes[field] == .string(Webhook.withheld), "\(field)") }
+        for field in Webhook.fields where field != "url" && field != "eventTypes" {
+            // A one-item list, not a string: a withheld state is not read as a value.
+            #expect(webhook.attributes[field] == .array([.string(Webhook.withheld)]), "\(field)")
+        }
+        #expect(webhook.attributes["eventTypes"] == .string(Webhook.withheld))
         #expect(webhook.attributes["url"] == .string(WebhookURL.withheld) && webhook.eventTypes == nil && webhook.misreadLists == ["eventTypes"])
         // A list of strings is a list of event types, as it was.
         #expect(Self.webhook(["eventTypes": .array([.string("ORG_DEVICE_FUTURE")])]).eventTypes == [.unknown("ORG_DEVICE_FUTURE")])
@@ -190,9 +194,11 @@ struct WebhookTests {
         sent["request"] = .array([canary])
         sent["response"] = .object(["httpStatusCode": canary, "body": .string("CANARY")])
         let delivery = Self.delivery(sent)
-        for field in ["createdDateTime", "deliveryState", "redelivery", "sentDateTime", "errorMessage", "request"] {
-            #expect(delivery.attributes[field] == .string(WebhookDelivery.withheld), "\(field)")
+        for field in ["createdDateTime", "deliveryState", "redelivery", "sentDateTime"] {
+            #expect(delivery.attributes[field] == .array([.string(WebhookDelivery.withheld)]), "\(field)")
         }
+        #expect(delivery.state == nil)
+        for field in ["errorMessage", "request"] { #expect(delivery.attributes[field] == .string(WebhookDelivery.withheld), "\(field)") }
         #expect(delivery.attributes["response"] == .object(["httpStatusCode": .string(WebhookDelivery.withheld), "body": .string(WebhookDelivery.withheld)]))
         #expect(delivery.response?.statusCode == nil && delivery.misreadObjects == ["request"])
 
@@ -220,6 +226,40 @@ struct WebhookTests {
         #expect(!JSONValue.dumps(.object(delivery.attributes)).contains("CANARY"))
         let event = WebhookEvent(resource: Resource(type: "webhookEvents", id: "E1", attributes: ["eventType": repr, "payload": repr]))
         #expect(event.attributes["eventType"] == .string(WebhookEvent.withheld) && event.attributes["payload"] == repr)
+    }
+
+    /// A URL in an object's key is masked as one in a value is, in JSON text read from a string and in a delivery's message; the
+    /// walk that finds one is the payload mask's, so a payload attribute is held too.
+    @Test func aURLInAKeyOfJSONTextIsMasked() {
+        let url = "https://hooks.example.com/T0/B0/CANARYKEY"
+        let text = "{\"\(url)\":1,\"url\":\"https://other.example.com/x\"}"
+        let event = AuditEvent(resource: Resource(type: "auditEvents", id: "e1", attributes: [
+            "subjectName": .string(text), "actorName": .string("[\(text)]"), "payloadKey": .string(text), "nested": .object(["\(url)": .number("1")]),
+        ]))
+        #expect(!JSONValue.dumps(.object(event.attributes)).contains("CANARY"), "\(event.attributes)")
+        #expect(JSONValue.dumps(.object(event.attributes)).contains("hooks.example.com"))
+        let delivery = Self.delivery(["errorMessage": .string(text)])
+        #expect(!JSONValue.dumps(.object(delivery.attributes)).contains("CANARY") && !"\(delivery)".contains("CANARY"))
+    }
+
+    /// A response's status code is a number: a string or a container in its place is withheld, and a number is read.
+    @Test func aStatusCodeThatIsNotANumberIsWithheld() {
+        for sent in [JSONValue.string("{'token': 'CANARY3'}"), .string("200"), .array([.number("200")]), .bool(true)] {
+            let delivery = Self.delivery(["response": .object(["httpStatusCode": sent])])
+            #expect(delivery.attributes["response"] == .object(["httpStatusCode": .string(WebhookDelivery.withheld)]), "\(sent)")
+            #expect(delivery.response?.statusCode == nil)
+        }
+        let ok = Self.delivery(["response": .object(["httpStatusCode": .number("200")])])
+        #expect(ok.response?.statusCode == 200)
+    }
+
+    /// Each string in `eventTypes` is read as a string under any attribute is: a container's text or a URL in one is not shown,
+    /// and a type this version doesn't know still reads as unknown.
+    @Test func theStringsInEventTypesAreRead() {
+        let webhook = Self.webhook(["eventTypes": .array([.string("{'token': 'CANARY4'}"), .string("https://hooks.example.com/T0/B0/CANARYET"),
+                                                          .string("ORG_DEVICE_FUTURE")])])
+        #expect(!JSONValue.dumps(.object(webhook.attributes)).contains("CANARY") && !"\(webhook)".contains("CANARY"))
+        #expect(webhook.eventTypes?.last == .unknown("ORG_DEVICE_FUTURE") && webhook.eventTypes?.count == 3)
     }
 
     /// The guide's examples read typed, wrapped in `data` or not: the device, the service it moved to, the coverage that
