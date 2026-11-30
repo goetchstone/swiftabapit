@@ -273,6 +273,7 @@ here and are already wired into the skills.
 - **Enforcement home if changed:** tripwire test: one source scan listing each `package` or `internal` declaration an
   invariant's home names (`Secret.bytes`, `Columns.init`, the raw profile, later `WriteTicket.init`), each held at that
   level and only that.
+- **Resolved** https://github.com/goetchstone/swiftabapit/pull/70: `BoundaryTests.whatReadsASecretStaysPackage` and `whatMakesExportColumnsStaysInternal` hold the modifiers; `WriteTicket.init` joins when Phase 4 adds it.
 
 ## 2026-10-30 — A secret held by a doc comment, again: invariant 11 for a model, not only for CSV
 - **What happened:** Phase 2a's review found a custom setting's plaintext profile public on `Configuration`'s resource,
