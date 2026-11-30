@@ -101,6 +101,80 @@ struct BoundaryTests {
         #expect(declarations(SourceScan.code("/// package let received\n", strings: false)).isEmpty)
     }
 
+    /// Invariant 3's first home, held as the raw profile is above: in the Vault module every `let`, `var` and `func` named
+    /// for reading a secret (`bytes`, `key`, `secret`, `optionalSecret`, `sign`, `read`, `refresh`), with its modifiers.
+    /// What hands out bytes or a signature is `package` and only that, so the app and the screen models can hold a
+    /// `Secret`, an `ImportedKey`, a `Vault` and a store, and read or sign with none. `Secret.bytes` made `public`, and
+    /// then `Vault.secret`, `optionalSecret` and `sign`, each left every test green (a review; RULE-FEEDBACK
+    /// 2026-10-30, "The compiler holds it"). A line with no modifier or with `if` is a local, or a requirement of the
+    /// `package` protocol `SecretStore`. A line that must change is changed here, where review sees it.
+    static let secretReaders = [
+        "KeyImport.swift: package key",
+        "KeyImport.swift: public static read",
+        "KeyImport.swift: if key",
+        "KeychainStore.swift: package read",
+        "KeychainStore.swift:  read",
+        "KeychainStore.swift: package sign",
+        "KeychainStore.swift:  key",
+        "KeychainStore.swift:  read",
+        "Secret.swift: package bytes",
+        "SecretStore.swift:  read",
+        "SecretStore.swift:  sign",
+        "SecretStore.swift: package read",
+        "SecretStore.swift: package sign",
+        "Vault.swift: package secret",
+        "Vault.swift: package optionalSecret",
+        "Vault.swift: package sign",
+        "Vault.swift: if secret",
+        "Vault.swift: package refresh",
+    ]
+
+    @Test func whatReadsASecretStaysPackage() throws {
+        let declaration = try Regex(#"^\s*(.*?)\b(?:let|var|func)\s+(bytes|key|secret|optionalSecret|sign|read|refresh)\b"#)
+        func declarations(_ code: String) -> [String] {
+            code.split(separator: "\n").compactMap { line in
+                (try? declaration.firstMatch(in: String(line))).flatMap { $0 }.map { match in
+                    let modifiers = match.output[1].substring.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+                    return "\(modifiers) \(match.output[2].substring ?? "")"
+                }
+            }
+        }
+        let files = try SourceScan.swiftFiles(in: "Packages/AbapitKit/Sources/Vault")
+        #expect(files.contains { $0.path.hasSuffix("/Vault/Secret.swift") } && files.contains { $0.path.hasSuffix("/Vault/Vault.swift") })
+        let found = files.flatMap { file in
+            declarations(SourceScan.code(file.text, strings: false)).map { "\(file.path.split(separator: "/").last ?? ""): \($0)" }
+        }
+        #expect(found == Self.secretReaders, "\(found.joined(separator: "\n"))")
+        // The scan reads what a widening would write, and not a comment.
+        #expect(declarations("    public let bytes: Data\n    func sign(_ message: Data) {}") == ["public bytes", " sign"])
+        #expect(declarations(SourceScan.code("/// package let bytes: Data\n", strings: false)).isEmpty)
+    }
+
+    /// Invariant 11's compiler half for CSV: only Reports makes an export's columns, because the initializer of
+    /// `ExportPolicy.Columns` has no access modifier (internal), and Reports makes each list from a literal. Made `public`,
+    /// a screen could export every key Apple sent (`Columns(Array(item.attributes.keys))`, the Phase 1b review's M2)
+    /// with every test green (a review; RULE-FEEDBACK 2026-10-30 names `Columns.init`).
+    @Test func whatMakesExportColumnsStaysInternal() throws {
+        let files = try SourceScan.swiftFiles(in: "Packages/AbapitKit/Sources")
+        #expect(files.contains { $0.path.hasSuffix("/Reports/CSV.swift") })
+        func initializers(_ file: SourceScan.File) -> [String] {
+            SourceScan.code(file.text, strings: false).split(separator: "\n")
+                .map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+                .filter { $0.contains("init(_ names: [String])") }
+        }
+        #expect(files.flatMap(initializers) == ["init(_ names: [String]) { self.names = names }"])
+        // Every line that makes one is a constant in Reports, from a literal list.
+        let made = files.flatMap { Self.lines(of: $0, naming: ["Columns"]) }.filter { $0.contains("Columns(") || $0.contains("Columns.init") || $0.contains(".init(") }
+        #expect(made.count >= 15, "the scan sees the lists")
+        let literal = try Regex(#"^Packages/AbapitKit/Sources/Reports/[A-Za-z]+\.swift: public static let [A-Za-z]+ = Columns\(\[.*$"#)
+        for line in made {
+            #expect((try? literal.wholeMatch(in: line)) != nil, "\(line)")
+        }
+        // The scan reads what a widening would write.
+        #expect(initializers(SourceScan.File(path: "x.swift", text: "        public init(_ names: [String]) { self.names = names }")) == ["public init(_ names: [String]) { self.names = names }"])
+        #expect(initializers(SourceScan.File(path: "x.swift", text: "// init(_ names: [String])")).isEmpty)
+    }
+
     /// Every line of code in AbapitKit that names the profile as Apple sent it (`received`, `configurationProfile`), as it
     /// reads with its blanks collapsed: the modifiers above hold the three declarations, and this holds what reads them,
     /// so a public accessor of another name (`public var rawText: String? { configurationProfile }`, `public extension
