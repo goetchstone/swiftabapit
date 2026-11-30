@@ -117,7 +117,7 @@ public enum SourceScan {
     /// `public func x`, which a `contains("public func x")` doesn't see. A `names` list holds the names to look for; nil
     /// takes any. A declaration with no modifier reads with none (`func x`), as do a local and a requirement of a protocol.
     public static func declarations(in file: File, keywords: [String], named names: [String]? = nil) throws -> [String] {
-        let modifier = #"(?:(?:public|package|internal|private|fileprivate|open|nonisolated|final|override|static|class|mutating|nonmutating|required|convenience|dynamic|lazy|weak|unowned|indirect|distributed|@\w+)(?:\([^)]*\))?\s+)"#
+        let modifier = #"(?:(?:public|package|internal|private|fileprivate|open|nonisolated|final|override|static|class|mutating|nonmutating|required|convenience|dynamic|lazy|weak|unowned|indirect|distributed|consuming|borrowing|isolated|optional|@\w+)(?:\([^)]*\))?\s+)"#
         let name = names.map { "(?:" + $0.joined(separator: "|") + ")" } ?? #"[\w.]+"#
         let pattern = #"(?:^|[^\w.])((?:"# + modifier + #")*)("# + keywords.joined(separator: "|") + #")\s+("# + name + #")\b"#
         let regex = try Regex(pattern)

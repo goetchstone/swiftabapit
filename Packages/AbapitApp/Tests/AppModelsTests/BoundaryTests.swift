@@ -112,10 +112,16 @@ struct BoundaryTests {
     /// A declaration with no modifier is not listed: it is internal to AbapitKit, a local (`var read = query`), or a
     /// requirement of a protocol, and the app sees none of them. What would make one visible is held by the lists below
     /// instead: every protocol and every extension in the module (a `public extension Vault { func sign }` gives its members
-    /// the extension's access, with no modifier on their own line, and a `public protocol` its requirements), and every
-    /// extension of a type that holds or hands out a secret, anywhere in AbapitKit. A line that must change is changed
-    /// here, where review sees it. `Vault.signForSpike` (a `#if DEBUG` extension, the spike org's throwaway key only) is
-    /// outside the pin by its name; the extension list names it.
+    /// the extension's access, with no modifier on their own line, and a `public protocol` its requirements), every extension
+    /// of a type that holds or hands out a secret anywhere in AbapitKit, and no `typealias` naming one of them. A line that
+    /// must change is changed here, where review sees it.
+    ///
+    /// What this is: a source scan. It catches a modifier widened by accident and the evasions a review found (blanks, a
+    /// line break, another modifier, an extension, an alias, a wrapper of another name). It does not stop an author who
+    /// means to get around it, and review is the second line. Outside it: a `Mirror` or an unsafe cast that reads a stored
+    /// value; a generic declaration that reaches a secret through a type parameter or a protocol, with none of the names
+    /// above on its line; and `Vault.signForSpike` (a `#if DEBUG` extension, the spike org's throwaway key only), which the
+    /// extension list names but does not hold.
     static let secretReaders = [
         "KeyImport.swift: package let key",
         "KeyImport.swift: public static func read",
@@ -129,6 +135,21 @@ struct BoundaryTests {
         "Vault.swift: package func sign",
         "Vault.swift: @discardableResult package func refresh",
     ]
+
+    /// Every `typealias` in `files` whose right side names one of `names` (`typealias Credential = Secret`,
+    /// `typealias Cols = ExportPolicy.Columns`), as `File.swift: typealias X = ...`. An alias lets an extension or a
+    /// conformance reach the type under a name no list above searches for.
+    static func typealiases(in files: [SourceScan.File], naming names: [String]) throws -> [String] {
+        let alias = try Regex(#"typealias\s+\w+(?:<[^>]*>)?\s*=\s*([^\n;{}]*)"#)
+        return files.flatMap { file -> [String] in
+            let code = SourceScan.code(file.text, strings: false)
+            return code.matches(of: alias).compactMap { match in
+                let right = String(match.output[1].substring ?? "")
+                guard right.split(whereSeparator: { !($0.isLetter || $0.isNumber || $0 == "_") }).contains(where: { names.contains(String($0)) }) else { return nil }
+                return "\(Self.fileName(file.path)): " + String(code[match.range]).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            }
+        }
+    }
 
     static func fileName(_ path: String) -> String { String(path.split(separator: "/").last ?? "") }
 
@@ -154,6 +175,10 @@ struct BoundaryTests {
         #expect(try listed(vault, ["extension"]) == ["Vault.swift: extension Vault", "VaultError.swift: extension VaultItem.Kind"])
         let holders = ["Secret", "ImportedKey", "Vault", "KeychainStore", "KeyImport", "SecretStore"]
         #expect(try listed(sources, ["extension"], holders) == ["Vault.swift: extension Vault"])
+        // No alias names any of them: `typealias Credential = Secret` then `extension Credential` is an extension the list above can't see.
+        #expect(try Self.typealiases(in: sources, naming: holders).isEmpty)
+        let aliased = SourceScan.File(path: "x.swift", text: "typealias Credential = Secret\ntypealias Pair<T> = (T, Vault)\ntypealias Plain = Int\n// typealias C = Secret\n")
+        #expect(try Self.typealiases(in: [aliased], naming: holders) == ["x.swift: typealias Credential = Secret", "x.swift: typealias Pair<T> = (T, Vault)"])
         // The scan reads what a widening would write: a second blank, a line break, a public extension; not a comment.
         let mutants = SourceScan.File(path: "x.swift", text: "public  let bytes: Data\npublic\n  func sign() {}\npublic extension Secret { var text: String { \"\" } }\n// public func read\nlet local = 1\n")
         #expect(try readers([mutants]) == ["x.swift: public let bytes", "x.swift: public func sign"])
@@ -189,7 +214,13 @@ struct BoundaryTests {
     /// nothing else, with one stored `names` and the internal initializer, and nothing extends it. A `Decodable` or
     /// `ExpressibleByArrayLiteral` conformance, a `public extension ExportPolicy.Columns { static func of(_:) }`, or a
     /// `public init` makes a list from any names, and the first three left every other test green. (Reports makes each
-    /// list from a literal; `whatMakesExportColumnsStaysInternal` holds that.)
+    /// list from a literal; `whatMakesExportColumnsStaysInternal` holds that.) No `typealias` names it.
+    ///
+    /// The limit: the initializer is internal to AbapitKit, not `fileprivate`, because the column lists sit in ten files of
+    /// `Reports` (about 400 lines), and moving them is not a contained change. A call of `.init(names)` on a line that does
+    /// not name `Columns` (a type in Reports whose own initializer builds one, `columns = .init(names)`) is not seen; the
+    /// scan holds that Reports names no `Decodable`, `Codable` or literal conformance, the usual route to one, and review
+    /// holds the rest. This is a source scan: it catches accidental widening and the known evasions, not a determined author.
     @Test func exportColumnsHaveOnlyTheirOneInternalMaker() throws {
         let files = try SourceScan.swiftFiles(in: "Packages/AbapitKit/Sources")
         func collapsed(_ file: SourceScan.File) -> String { SourceScan.code(file.text, strings: false).split(whereSeparator: \.isWhitespace).joined(separator: " ") }
@@ -197,6 +228,14 @@ struct BoundaryTests {
         #expect(declared == ["CSV.swift: public struct Columns"], "\(declared)")
         let extended = try files.flatMap { file in try SourceScan.declarations(in: file, keywords: ["extension"], named: [#"(?:ExportPolicy\.)?Columns"#]).map { "\(Self.fileName(file.path)): \($0)" } }
         #expect(extended.isEmpty, "\(extended)")
+        // No alias names it (`typealias ZZColumns = ExportPolicy.Columns` then `extension ZZColumns: Decodable {}`).
+        #expect(try Self.typealiases(in: files, naming: ["Columns"]).isEmpty)
+        #expect(try Self.typealiases(in: [SourceScan.File(path: "x.swift", text: "typealias ZZColumns = ExportPolicy.Columns\n")], naming: ["Columns"]) == ["x.swift: typealias ZZColumns = ExportPolicy.Columns"])
+        // A type in Reports that is built from decoded or literal input could call `.init(names)` on a line that doesn't name
+        // `Columns`; the usual ways to get such a call are named nowhere in Reports.
+        let reports = files.filter { $0.path.contains("/Sources/Reports/") }
+        #expect(!reports.isEmpty)
+        #expect(try SourceScan.files(in: "Packages/AbapitKit/Sources/Reports", naming: ["Decodable", "Codable", "ExpressibleByArrayLiteral", "ExpressibleByStringLiteral"]).isEmpty)
         let csv = try #require(files.first { $0.path.hasSuffix("/Reports/CSV.swift") })
         let body = try Regex(#"public struct Columns[^{]*\{(?: [^{}]*|\{[^{}]*\})* \}"#)
         let found = collapsed(csv).matches(of: body).map { String(collapsed(csv)[$0.range]) }
@@ -284,7 +323,9 @@ struct BoundaryTests {
     /// every line of `Secret.swift` that names `bytes`: `Secret.bytes` is `package`, and this holds who reads it, so
     /// `extension Secret { public var text: String { String(decoding: bytes, as: UTF8.self) } }` or a `public func` that
     /// returns `secret.bytes` is a new line here and fails. (The first fails the extension list in
-    /// `whatReadsASecretStaysPackage` as well.) A line that must read one is added here, where review sees it.
+    /// `whatReadsASecretStaysPackage` as well.) A line that must read one is added here, where review sees it. A source
+    /// scan, as that test says: not a determined author. `Instant.bytes` (a function, not a read) is skipped in
+    /// `Coverage.swift` and `FleetAge.swift` only.
     static let secretByteReads: [String] = [
         #"Packages/AbapitKit/Sources/AppleBusiness/TokenBroker.swift: return ["Authorization": "Bearer " + String(decoding: bearer.bytes, as: UTF8.self)]"#,
         #"Packages/AbapitKit/Sources/AppleBusiness/TokenBroker.swift: guard let token, rejected["Authorization"] == "Bearer " + String(decoding: token.value.bytes, as: UTF8.self) else { return }"#,
@@ -311,7 +352,8 @@ struct BoundaryTests {
         let files = try SourceScan.swiftFiles(in: "Packages/AbapitKit/Sources")
         #expect(files.contains { $0.path.hasSuffix("/Vault/Secret.swift") } && files.contains { $0.path.hasSuffix("/AppleBusiness/TokenBroker.swift") }, "the scan sees AbapitKit")
         let found = files.flatMap { file in
-            Self.lines(of: file, matching: file.path.hasSuffix("/Vault/Secret.swift") ? [member, named] : [member], skipping: ["Instant.bytes"])
+            Self.lines(of: file, matching: file.path.hasSuffix("/Vault/Secret.swift") ? [member, named] : [member],
+                       skipping: ["/Reports/Coverage.swift", "/Reports/FleetAge.swift"].contains { file.path.hasSuffix($0) } ? ["Instant.bytes"] : [])
         }
         #expect(found == Self.secretByteReads, "\(found.joined(separator: "\n"))")
         // It reads a member read, in code, and not a call, a comment or a string.

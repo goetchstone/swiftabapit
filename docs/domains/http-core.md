@@ -56,11 +56,14 @@ and the gate read code, and how they failed: [gates.md](gates.md).
   were in flight.
 - **A bearer token never leaves AbapitKit as text**: `Authorizer`, `TokenBroker.headers(for:)` and `invalidate(rejected:)` are
   `package`, so the app, a screen model or an App Intent can't ask for one (outside the package the call doesn't compile).
-  Three tests hold it: `DebugOnlyTests.noCredentialHeaderIsHandedOutsideThePackage` lists every declaration of either method
-  with its modifiers (read across blanks and line breaks, so `public  func` and `public nonisolated func` fail it) and pins
-  the protocol's; `BoundaryTests.onlyTheListedLinesCallACredentialHeader` lists every line that declares or calls either, so a
-  wrapper of another name is a new line; `onlyTheListedLinesReadASecretsBytes` lists every line that reads a `Secret`'s bytes.
-  A new caller is added to those lists, where review sees it.
+  Source scans hold the declarations, not the compiler: `DebugOnlyTests.noCredentialHeaderIsHandedOutsideThePackage` lists
+  every declaration of either method with its modifiers (read across blanks and line breaks) and the protocol's;
+  `BoundaryTests.onlyTheListedLinesCallACredentialHeader` lists every line that declares or calls either, so a wrapper of
+  another name is a new line; `onlyTheListedLinesReadASecretsBytes` lists every line that reads a `Secret`'s bytes;
+  `whatReadsASecretStaysPackage` adds the protocol, extension and `typealias` lists. They catch an accidental widening and
+  the evasions a review found, not a determined author; review is the second line. Not held: a `Mirror` or an unsafe cast, a
+  generic declaration that reaches a secret through a type parameter, and `Vault.signForSpike` (`#if DEBUG`, the spike
+  org's throwaway key only). A new caller is added to the lists, where review sees it.
 - **A next link is checked after decoding**: a segment that decodes to `.` or `..` or holds a `/` is refused
   (`.%2e` got past a list of spellings). Foundation re-encodes a bad escape (`%zz` becomes `%25zz`), so that
   case is a literal, not a bypass.
