@@ -59,16 +59,40 @@ struct DebugOnlyTests {
                          "\(sources)/TestSupport/DemoMosyle.swift"], "\(seen)")
     }
 
+    /// `headers(for:)` and `invalidate(rejected:)` by their labels: `AbapitImport.headers()` is a CSV's header row.
+    static let credentialHeaderNames = [#"headers(?=\s*\(\s*for\b)"#, #"invalidate(?=\s*\(\s*rejected\b)"#]
+
     /// A bearer token and a Mosyle login leave their actors only as request headers, and only inside AbapitKit: what hands
     /// them out (`Authorizer`, its `headers(for:)` and `invalidate(rejected:)`) is `package`, never `public`, so the app, the
-    /// screen models and an App Intent can't ask for one (invariant 3).
+    /// screen models and an App Intent can't ask for one (invariant 3). Every declaration of either name in AbapitKit is
+    /// listed with its modifiers, read across blanks and line breaks (`public  func headers(for` and `public nonisolated
+    /// func headers(for` got past a text search for one spelling), so a widened one, or a new one in an extension, fails
+    /// here. `BoundaryTests.onlyTheListedLinesCallACredentialHeader` holds who calls them, and a wrapper of another name
+    /// with them. A requirement of a protocol has no modifier of its own: the protocol's is held below.
     @Test func noCredentialHeaderIsHandedOutsideThePackage() throws {
-        let files = try SourceScan.swiftFiles(in: "Packages/AbapitKit/Sources")
-        let code = files.filter { !$0.path.contains("/TestSupport/") }.map { SourceScan.code($0.text, strings: false) }.joined(separator: "\n")
-        #expect(code.contains("package protocol Authorizer"))
-        for spelling in ["public protocol Authorizer", "public func headers(for", "public func invalidate(rejected"] {
-            #expect(!code.contains(spelling))
+        let files = try SourceScan.swiftFiles(in: "Packages/AbapitKit/Sources").filter { !$0.path.contains("/TestSupport/") }
+        for name in ["HTTPCore/HTTPClient.swift", "AppleBusiness/TokenBroker.swift", "Mosyle/MosyleSession.swift"] {
+            #expect(files.contains { $0.path.hasSuffix("/" + name) }, "the scan sees \(name)")
         }
+        func file(_ path: String) -> String { String(path.split(separator: "/").last ?? "") }
+        let found = try files.flatMap { source in
+            try SourceScan.declarations(in: source, keywords: ["func"], named: Self.credentialHeaderNames).map { "\(file(source.path)): \($0)" }
+        }
+        #expect(found == [
+            "TokenBroker.swift: package func headers",
+            "TokenBroker.swift: package func invalidate",
+            "HTTPClient.swift: func headers",
+            "HTTPClient.swift: func invalidate",
+            "MosyleSession.swift: fileprivate func headers",
+            "MosyleSession.swift: fileprivate func invalidate",
+            "MosyleSession.swift: func headers",
+            "MosyleSession.swift: func invalidate",
+        ], "\(found.joined(separator: "\n"))")
+        let protocols = try files.flatMap { try SourceScan.declarations(in: $0, keywords: ["protocol"], named: ["Authorizer"]) }
+        #expect(protocols == ["package protocol Authorizer"], "\(protocols)")
+        // The scan reads what a widening would write: more blanks, a line break, another modifier, an extension; not a comment.
+        let mutants = try SourceScan.declarations(in: SourceScan.File(path: "x.swift", text: "public  func headers(for host: APIHost) {}\npublic\n  func invalidate(rejected: X) {}\npublic nonisolated func headers(for h: H) {}\nextension TokenBroker { func headers (for h: H) {} }\n// public func headers(for\n"), keywords: ["func"], named: Self.credentialHeaderNames)
+        #expect(mutants == ["public func headers", "public func invalidate", "public nonisolated func headers", "func headers"])
     }
 
     /// The scan must see the switches it guards, or it passes vacuously.

@@ -55,8 +55,12 @@ and the gate read code, and how they failed: [gates.md](gates.md).
   request carried; the broker drops its token only if they match. One expiry, one mint, however many reads
   were in flight.
 - **A bearer token never leaves AbapitKit as text**: `Authorizer`, `TokenBroker.headers(for:)` and `invalidate(rejected:)` are
-  `package`, so the app, a screen model or an App Intent can't ask for one
-  (`DebugOnlyTests.noCredentialHeaderIsHandedOutsideThePackage`; outside the package the call doesn't compile).
+  `package`, so the app, a screen model or an App Intent can't ask for one (outside the package the call doesn't compile).
+  Three tests hold it: `DebugOnlyTests.noCredentialHeaderIsHandedOutsideThePackage` lists every declaration of either method
+  with its modifiers (read across blanks and line breaks, so `public  func` and `public nonisolated func` fail it) and pins
+  the protocol's; `BoundaryTests.onlyTheListedLinesCallACredentialHeader` lists every line that declares or calls either, so a
+  wrapper of another name is a new line; `onlyTheListedLinesReadASecretsBytes` lists every line that reads a `Secret`'s bytes.
+  A new caller is added to those lists, where review sees it.
 - **A next link is checked after decoding**: a segment that decodes to `.` or `..` or holds a `/` is refused
   (`.%2e` got past a list of spellings). Foundation re-encodes a bad escape (`%zz` becomes `%25zz`), so that
   case is a literal, not a bypass.

@@ -273,7 +273,17 @@ here and are already wired into the skills.
 - **Enforcement home if changed:** tripwire test: one source scan listing each `package` or `internal` declaration an
   invariant's home names (`Secret.bytes`, `Columns.init`, the raw profile, later `WriteTicket.init`), each held at that
   level and only that.
-- **Resolved** https://github.com/goetchstone/swiftabapit/pull/70: `BoundaryTests.whatReadsASecretStaysPackage` and `whatMakesExportColumnsStaysInternal` hold the modifiers; `WriteTicket.init` joins when Phase 4 adds it.
+- **Resolved** https://github.com/goetchstone/swiftabapit/pull/70: held by tests that read a declaration across blanks and
+  line breaks and list its modifiers, and that list who reads what. `BoundaryTests.whatReadsASecretStaysPackage`: every
+  `let`, `var` and `func` named for reading a secret in the Vault module, plus every protocol and extension in that module and
+  every extension of a type that holds a secret in AbapitKit; `onlyTheListedLinesReadASecretsBytes`: every line that reads a
+  `Secret`'s bytes; `onlyTheListedLinesCallACredentialHeader` and `DebugOnlyTests.noCredentialHeaderIsHandedOutsideThePackage`:
+  the token headers; `whatMakesExportColumnsStaysInternal` and `exportColumnsHaveOnlyTheirOneInternalMaker`: the Columns
+  initializer and the type's whole declaration; `aSecretHasNoWayToPrintOrEncodeItsBytes`: no `Encodable`, `Decodable` or
+  `Hashable` conformance and nothing printed. Outside the pin: `Vault.signForSpike` (`#if DEBUG`, the spike org's throwaway
+  key only), and `WriteTicket.init`, which joins when Phase 4 adds it. A wrapper that returns the bytes under another name
+  has to read `.bytes` or name `bytes` in Secret.swift, which the line list holds; one that avoids both (a `Mirror`, an
+  unsafe cast) is not held.
 
 ## 2026-10-30 — A secret held by a doc comment, again: invariant 11 for a model, not only for CSV
 - **What happened:** Phase 2a's review found a custom setting's plaintext profile public on `Configuration`'s resource,

@@ -3,6 +3,7 @@ import Foundation
 import JSONAPI
 import Testing
 import TestSupport
+import Vault
 
 /// The screen models sit outside AbapitKit, in their own package, so the compiler refuses every `package`
 /// declaration (a secret's bytes, the Vault's reads and signatures, the read and credential builders, the HTTP
@@ -102,52 +103,61 @@ struct BoundaryTests {
     }
 
     /// Invariant 3's first home, held as the raw profile is above: in the Vault module every `let`, `var` and `func` named
-    /// for reading a secret (`bytes`, `key`, `secret`, `optionalSecret`, `sign`, `read`, `refresh`), with its modifiers.
-    /// What hands out bytes or a signature is `package` and only that, so the app and the screen models can hold a
-    /// `Secret`, an `ImportedKey`, a `Vault` and a store, and read or sign with none. `Secret.bytes` made `public`, and
-    /// then `Vault.secret`, `optionalSecret` and `sign`, each left every test green (a review; RULE-FEEDBACK
-    /// 2026-10-30, "The compiler holds it"). A line with no modifier or with `if` is a local, or a requirement of the
-    /// `package` protocol `SecretStore`. A line that must change is changed here, where review sees it.
+    /// for reading a secret (`bytes`, `key`, `secret`, `optionalSecret`, `sign`, `read`, `refresh`), with its modifiers,
+    /// read across blanks and line breaks (`SourceScan.declarations`). What hands out bytes or a signature is `package`
+    /// and only that, so the app and the screen models can hold a `Secret`, an `ImportedKey`, a `Vault` and a store, and
+    /// read or sign with none. `Secret.bytes` made `public`, and then `Vault.secret`, `optionalSecret` and `sign`, each left
+    /// every test green (a review; RULE-FEEDBACK 2026-10-30, "The compiler holds it").
+    ///
+    /// A declaration with no modifier is not listed: it is internal to AbapitKit, a local (`var read = query`), or a
+    /// requirement of a protocol, and the app sees none of them. What would make one visible is held by the lists below
+    /// instead: every protocol and every extension in the module (a `public extension Vault { func sign }` gives its members
+    /// the extension's access, with no modifier on their own line, and a `public protocol` its requirements), and every
+    /// extension of a type that holds or hands out a secret, anywhere in AbapitKit. A line that must change is changed
+    /// here, where review sees it. `Vault.signForSpike` (a `#if DEBUG` extension, the spike org's throwaway key only) is
+    /// outside the pin by its name; the extension list names it.
     static let secretReaders = [
-        "KeyImport.swift: package key",
-        "KeyImport.swift: public static read",
-        "KeyImport.swift: if key",
-        "KeychainStore.swift: package read",
-        "KeychainStore.swift:  read",
-        "KeychainStore.swift: package sign",
-        "KeychainStore.swift:  key",
-        "KeychainStore.swift:  read",
-        "Secret.swift: package bytes",
-        "SecretStore.swift:  read",
-        "SecretStore.swift:  sign",
-        "SecretStore.swift: package read",
-        "SecretStore.swift: package sign",
-        "Vault.swift: package secret",
-        "Vault.swift: package optionalSecret",
-        "Vault.swift: package sign",
-        "Vault.swift: if secret",
-        "Vault.swift: package refresh",
+        "KeyImport.swift: package let key",
+        "KeyImport.swift: public static func read",
+        "KeychainStore.swift: package func read",
+        "KeychainStore.swift: package func sign",
+        "Secret.swift: package let bytes",
+        "SecretStore.swift: package func read",
+        "SecretStore.swift: package func sign",
+        "Vault.swift: package func secret",
+        "Vault.swift: package func optionalSecret",
+        "Vault.swift: package func sign",
+        "Vault.swift: @discardableResult package func refresh",
     ]
 
+    static func fileName(_ path: String) -> String { String(path.split(separator: "/").last ?? "") }
+
     @Test func whatReadsASecretStaysPackage() throws {
-        let declaration = try Regex(#"^\s*(.*?)\b(?:let|var|func)\s+(bytes|key|secret|optionalSecret|sign|read|refresh)\b"#)
-        func declarations(_ code: String) -> [String] {
-            code.split(separator: "\n").compactMap { line in
-                (try? declaration.firstMatch(in: String(line))).flatMap { $0 }.map { match in
-                    let modifiers = match.output[1].substring.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
-                    return "\(modifiers) \(match.output[2].substring ?? "")"
-                }
+        let names = ["bytes", "key", "secret", "optionalSecret", "sign", "read", "refresh"]
+        let vault = try SourceScan.swiftFiles(in: "Packages/AbapitKit/Sources/Vault")
+        #expect(vault.contains { $0.path.hasSuffix("/Vault/Secret.swift") } && vault.contains { $0.path.hasSuffix("/Vault/Vault.swift") })
+        func readers(_ files: [SourceScan.File]) throws -> [String] {
+            try files.flatMap { file in
+                try SourceScan.declarations(in: file, keywords: ["let", "var", "func"], named: names)
+                    .filter { declaration in !["func ", "let ", "var "].contains { declaration.hasPrefix($0) } }
+                    .map { "\(Self.fileName(file.path)): \($0)" }
             }
         }
-        let files = try SourceScan.swiftFiles(in: "Packages/AbapitKit/Sources/Vault")
-        #expect(files.contains { $0.path.hasSuffix("/Vault/Secret.swift") } && files.contains { $0.path.hasSuffix("/Vault/Vault.swift") })
-        let found = files.flatMap { file in
-            declarations(SourceScan.code(file.text, strings: false)).map { "\(file.path.split(separator: "/").last ?? ""): \($0)" }
-        }
+        let found = try readers(vault)
         #expect(found == Self.secretReaders, "\(found.joined(separator: "\n"))")
-        // The scan reads what a widening would write, and not a comment.
-        #expect(declarations("    public let bytes: Data\n    func sign(_ message: Data) {}") == ["public bytes", " sign"])
-        #expect(declarations(SourceScan.code("/// package let bytes: Data\n", strings: false)).isEmpty)
+        // Every protocol and extension of the module, and every extension of what holds a secret anywhere in AbapitKit.
+        let sources = try SourceScan.swiftFiles(in: "Packages/AbapitKit/Sources")
+        func listed(_ files: [SourceScan.File], _ keywords: [String], _ names: [String]? = nil) throws -> [String] {
+            try files.flatMap { file in try SourceScan.declarations(in: file, keywords: keywords, named: names).map { "\(Self.fileName(file.path)): \($0)" } }
+        }
+        #expect(try listed(vault, ["protocol"]) == ["SecretStore.swift: package protocol SecretStore"])
+        #expect(try listed(vault, ["extension"]) == ["Vault.swift: extension Vault", "VaultError.swift: extension VaultItem.Kind"])
+        let holders = ["Secret", "ImportedKey", "Vault", "KeychainStore", "KeyImport", "SecretStore"]
+        #expect(try listed(sources, ["extension"], holders) == ["Vault.swift: extension Vault"])
+        // The scan reads what a widening would write: a second blank, a line break, a public extension; not a comment.
+        let mutants = SourceScan.File(path: "x.swift", text: "public  let bytes: Data\npublic\n  func sign() {}\npublic extension Secret { var text: String { \"\" } }\n// public func read\nlet local = 1\n")
+        #expect(try readers([mutants]) == ["x.swift: public let bytes", "x.swift: public func sign"])
+        #expect(try listed([mutants], ["extension"], holders) == ["x.swift: public extension Secret"])
     }
 
     /// Invariant 11's compiler half for CSV: only Reports makes an export's columns, because the initializer of
@@ -173,6 +183,140 @@ struct BoundaryTests {
         // The scan reads what a widening would write.
         #expect(initializers(SourceScan.File(path: "x.swift", text: "        public init(_ names: [String]) { self.names = names }")) == ["public init(_ names: [String]) { self.names = names }"])
         #expect(initializers(SourceScan.File(path: "x.swift", text: "// init(_ names: [String])")).isEmpty)
+    }
+
+    /// What `ExportPolicy.Columns` is, to the character: `Columns` is declared once in AbapitKit, `public`, `Sendable` and
+    /// nothing else, with one stored `names` and the internal initializer, and nothing extends it. A `Decodable` or
+    /// `ExpressibleByArrayLiteral` conformance, a `public extension ExportPolicy.Columns { static func of(_:) }`, or a
+    /// `public init` makes a list from any names, and the first three left every other test green. (Reports makes each
+    /// list from a literal; `whatMakesExportColumnsStaysInternal` holds that.)
+    @Test func exportColumnsHaveOnlyTheirOneInternalMaker() throws {
+        let files = try SourceScan.swiftFiles(in: "Packages/AbapitKit/Sources")
+        func collapsed(_ file: SourceScan.File) -> String { SourceScan.code(file.text, strings: false).split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+        let declared = try files.flatMap { file in try SourceScan.declarations(in: file, keywords: ["struct", "class", "enum", "actor", "typealias"], named: ["Columns"]).map { "\(Self.fileName(file.path)): \($0)" } }
+        #expect(declared == ["CSV.swift: public struct Columns"], "\(declared)")
+        let extended = try files.flatMap { file in try SourceScan.declarations(in: file, keywords: ["extension"], named: [#"(?:ExportPolicy\.)?Columns"#]).map { "\(Self.fileName(file.path)): \($0)" } }
+        #expect(extended.isEmpty, "\(extended)")
+        let csv = try #require(files.first { $0.path.hasSuffix("/Reports/CSV.swift") })
+        let body = try Regex(#"public struct Columns[^{]*\{(?: [^{}]*|\{[^{}]*\})* \}"#)
+        let found = collapsed(csv).matches(of: body).map { String(collapsed(csv)[$0.range]) }
+        #expect(found == ["public struct Columns: Sendable { public let names: [String] init(_ names: [String]) { self.names = names } }"], "\(found)")
+        // The scan reads a conformance, a second maker and an extension; not a comment.
+        let mutant = SourceScan.File(path: "x.swift", text: "public struct Columns: Sendable, Decodable {\n public let names: [String]\n init(_ names: [String]) {}\n}\npublic extension ExportPolicy.Columns { static func of(_ n: [String]) -> Self { .init(n) } }\n// extension Columns\n")
+        #expect(try SourceScan.declarations(in: mutant, keywords: ["extension"], named: [#"(?:ExportPolicy\.)?Columns"#]) == ["public extension ExportPolicy.Columns"])
+        #expect(collapsed(mutant).matches(of: body).count == 1 && collapsed(mutant).matches(of: body).map { String(collapsed(mutant)[$0.range]) } != found)
+    }
+
+    /// A `Secret` is credential bytes that never print, encode or compare as text (invariant 3): it is not `Encodable`,
+    /// `Decodable`, `Hashable`, `RawRepresentable` or built from a literal, and nothing it prints, dumps or reflects holds its
+    /// bytes. A conformance added in an extension fails `whatReadsASecretStaysPackage`'s extension list too; this holds
+    /// it where the extension is spelled some other way.
+    @Test func aSecretHasNoWayToPrintOrEncodeItsBytes() {
+        // Generic, so the compiler doesn't fold a cast it can see always fails.
+        func conformances<T>(_ type: T.Type) -> [String] {
+            var found: [String] = []
+            if type is any Encodable.Type { found.append("Encodable") }
+            if type is any Decodable.Type { found.append("Decodable") }
+            if type is any Hashable.Type { found.append("Hashable") }
+            if type is any RawRepresentable.Type { found.append("RawRepresentable") }
+            if type is any ExpressibleByStringLiteral.Type { found.append("ExpressibleByStringLiteral") }
+            if type is any Sequence.Type { found.append("Sequence") }
+            return found
+        }
+        // The check can say yes.
+        #expect(conformances(String.self) == ["Encodable", "Decodable", "Hashable", "ExpressibleByStringLiteral", "Sequence"])
+        #expect(conformances(Secret.self).isEmpty, "\(conformances(Secret.self))")
+        let secret = Secret("CANARYSECRET")
+        var dumped = ""
+        dump(secret, to: &dumped)
+        for text in ["\(secret)", String(reflecting: secret), dumped, "\(Mirror(reflecting: secret).children.map(\.value))", secret.description, secret.debugDescription] {
+            #expect(!text.contains("CANARY"), "\(text)")
+        }
+    }
+
+    /// The lines of `file`'s code where any of `patterns` matches, each once and in order, with its literals as written and
+    /// its blanks collapsed, as `lines(of:naming:)` gives them. A match is read over the whole file, so a break inside it
+    /// (`headers\n(for:`) doesn't hide it; its line is the one it starts on. A match whose text is in `skipping` doesn't
+    /// count. (No `\b` in these patterns: Unicode word boundaries don't split `authorizer.headers` or `bytes.count`.)
+    static func lines(of file: SourceScan.File, matching patterns: [Regex<AnyRegexOutput>], skipping: Set<String> = []) -> [String] {
+        let code = SourceScan.code(file.text, strings: false)
+        let shown = SourceScan.code(file.text, strings: true).split(separator: "\n", omittingEmptySubsequences: false)
+        let found = patterns.flatMap { code.matches(of: $0) }.filter { !skipping.contains(String(code[$0.range])) }
+        return Set(found.map { code[..<$0.range.lowerBound].count { $0 == "\n" } }).sorted().map {
+            "\(file.path): " + shown[$0].split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        }
+    }
+
+    /// Who calls what hands out a credential, and what else mentions it. `Authorizer.headers(for:)` and
+    /// `invalidate(rejected:)` are `package` (`DebugOnlyTests.noCredentialHeaderIsHandedOutsideThePackage` holds each
+    /// declaration), and this holds every line in AbapitKit that declares or calls either, so a wrapper of another name
+    /// (`public func authorization(for host:) async throws -> String { try await headers(for: host)["Authorization"]! }`,
+    /// in a `public extension TokenBroker`) is a new line here and fails. A line that must call one is added here, where
+    /// review sees it.
+    static let credentialHeaderCalls: [String] = [
+        "Packages/AbapitKit/Sources/AppleBusiness/TokenBroker.swift: package func headers(for host: APIHost) async throws -> [String: String] {",
+        "Packages/AbapitKit/Sources/AppleBusiness/TokenBroker.swift: package func invalidate(rejected: [String: String]) {",
+        "Packages/AbapitKit/Sources/HTTPCore/HTTPClient.swift: func headers(for host: APIHost) async throws -> [String: String]",
+        "Packages/AbapitKit/Sources/HTTPCore/HTTPClient.swift: func invalidate(rejected: [String: String]) async",
+        "Packages/AbapitKit/Sources/HTTPCore/HTTPClient.swift: let credentials = try await authorizer.headers(for: host)",
+        "Packages/AbapitKit/Sources/HTTPCore/HTTPClient.swift: await authorizer.invalidate(rejected: credentials)",
+        "Packages/AbapitKit/Sources/Mosyle/MosyleSession.swift: fileprivate func headers(for host: APIHost) async throws -> [String: String] {",
+        "Packages/AbapitKit/Sources/Mosyle/MosyleSession.swift: fileprivate func invalidate(rejected: [String: String]) {",
+        "Packages/AbapitKit/Sources/Mosyle/MosyleSession.swift: func headers(for host: APIHost) async throws -> [String: String] {",
+        "Packages/AbapitKit/Sources/Mosyle/MosyleSession.swift: sent = try await session.headers(for: host)",
+        "Packages/AbapitKit/Sources/Mosyle/MosyleSession.swift: func invalidate(rejected: [String: String]) async {",
+        "Packages/AbapitKit/Sources/Mosyle/MosyleSession.swift: await session.invalidate(rejected: rejected)",
+        "Packages/AbapitKit/Sources/Mosyle/MosyleSession.swift: await session.invalidate(rejected: sent)",
+    ]
+
+    @Test func onlyTheListedLinesCallACredentialHeader() throws {
+        let call = try Regex(#"(?:headers\s*\(\s*for|invalidate\s*\(\s*rejected)(?!\w)"#)
+        let files = try SourceScan.swiftFiles(in: "Packages/AbapitKit/Sources")
+        #expect(files.contains { $0.path.hasSuffix("/HTTPCore/HTTPClient.swift") } && files.contains { $0.path.hasSuffix("/AppleBusiness/TokenBroker.swift") }, "the scan sees AbapitKit")
+        let found = files.flatMap { Self.lines(of: $0, matching: [call]) }
+        #expect(found == Self.credentialHeaderCalls, "\(found.joined(separator: "\n"))")
+        // It reads a wrapper and a call split across lines, and not a comment or a string.
+        let mutants = SourceScan.File(path: "x.swift", text: "public func authorization(for h: H) async throws { try await headers\n(for: h) }\n// headers(for: h)\nlet s = \"invalidate(rejected: x)\"\n")
+        #expect(Self.lines(of: mutants, matching: [call]) == ["x.swift: public func authorization(for h: H) async throws { try await headers"])
+    }
+
+    /// Every line of AbapitKit that reads a stored value as `.bytes` (a call such as `Instant.bytes(x)` is not one), and
+    /// every line of `Secret.swift` that names `bytes`: `Secret.bytes` is `package`, and this holds who reads it, so
+    /// `extension Secret { public var text: String { String(decoding: bytes, as: UTF8.self) } }` or a `public func` that
+    /// returns `secret.bytes` is a new line here and fails. (The first fails the extension list in
+    /// `whatReadsASecretStaysPackage` as well.) A line that must read one is added here, where review sees it.
+    static let secretByteReads: [String] = [
+        #"Packages/AbapitKit/Sources/AppleBusiness/TokenBroker.swift: return ["Authorization": "Bearer " + String(decoding: bearer.bytes, as: UTF8.self)]"#,
+        #"Packages/AbapitKit/Sources/AppleBusiness/TokenBroker.swift: guard let token, rejected["Authorization"] == "Bearer " + String(decoding: token.value.bytes, as: UTF8.self) else { return }"#,
+        #"Packages/AbapitKit/Sources/AppleBusiness/TokenBroker.swift: ("client_assertion", String(decoding: assertion.bytes, as: UTF8.self)), ("scope", account.tokenScope),"#,
+        #"Packages/AbapitKit/Sources/Mosyle/MosyleSession.swift: return ["accessToken": String(decoding: token.bytes, as: UTF8.self), "Authorization": "Bearer " + String(decoding: jwt.bytes, as: UTF8.self)]"#,
+        #"Packages/AbapitKit/Sources/Mosyle/MosyleSession.swift: guard let session, rejected["Authorization"] == "Bearer " + String(decoding: session.jwt.bytes, as: UTF8.self) else { return }"#,
+        #"Packages/AbapitKit/Sources/Mosyle/MosyleSession.swift: let body: JSONObject = ["email": .string(String(decoding: email.bytes, as: UTF8.self)),"#,
+        #"Packages/AbapitKit/Sources/Mosyle/MosyleSession.swift: "password": .string(String(decoding: password.bytes, as: UTF8.self))]"#,
+        #"Packages/AbapitKit/Sources/Mosyle/MosyleSession.swift: headers: ["accessToken": String(decoding: token.bytes, as: UTF8.self)],"#,
+        "Packages/AbapitKit/Sources/Vault/KeyImport.swift: let text = String(decoding: pem.bytes, as: UTF8.self)",
+        "Packages/AbapitKit/Sources/Vault/Secret.swift: package let bytes: Data",
+        "Packages/AbapitKit/Sources/Vault/Secret.swift: public init(_ bytes: Data) {",
+        "Packages/AbapitKit/Sources/Vault/Secret.swift: self.bytes = bytes",
+        "Packages/AbapitKit/Sources/Vault/Secret.swift: self.bytes = Data(text.utf8)",
+        "Packages/AbapitKit/Sources/Vault/Secret.swift: public var isEmpty: Bool { bytes.isEmpty }",
+        #"Packages/AbapitKit/Sources/Vault/Secret.swift: public var description: String { "<secret: \(bytes.count) bytes>" }"#,
+        "Packages/AbapitKit/Sources/Vault/Vault.swift: try await timed { [store] in try store.write(secret.bytes, as: item) }",
+        "Packages/AbapitKit/Sources/Vault/Vault.swift: return try await timed { [store] in try store.replace(secret.bytes, as: item, ifCurrent: original.bytes) }",
+    ]
+
+    @Test func onlyTheListedLinesReadASecretsBytes() throws {
+        let member = try Regex(#"\w*\.bytes(?!\w)(?!\s*\()"#)
+        let named = try Regex(#"bytes(?!\w)"#)
+        let files = try SourceScan.swiftFiles(in: "Packages/AbapitKit/Sources")
+        #expect(files.contains { $0.path.hasSuffix("/Vault/Secret.swift") } && files.contains { $0.path.hasSuffix("/AppleBusiness/TokenBroker.swift") }, "the scan sees AbapitKit")
+        let found = files.flatMap { file in
+            Self.lines(of: file, matching: file.path.hasSuffix("/Vault/Secret.swift") ? [member, named] : [member], skipping: ["Instant.bytes"])
+        }
+        #expect(found == Self.secretByteReads, "\(found.joined(separator: "\n"))")
+        // It reads a member read, in code, and not a call, a comment or a string.
+        let mutants = SourceScan.File(path: "x.swift", text: "let t = String(decoding: secret.bytes, as: UTF8.self)\nlet n = Instant.bytes(1)\nlet m = xs.map(Instant.bytes)\n// a.bytes\nlet s = \"b.bytes\"\n")
+        #expect(Self.lines(of: mutants, matching: [member], skipping: ["Instant.bytes"]) == ["x.swift: let t = String(decoding: secret.bytes, as: UTF8.self)"])
     }
 
     /// Every line of code in AbapitKit that names the profile as Apple sent it (`received`, `configurationProfile`), as it
