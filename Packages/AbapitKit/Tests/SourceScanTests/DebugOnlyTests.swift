@@ -59,6 +59,18 @@ struct DebugOnlyTests {
                          "\(sources)/TestSupport/DemoMosyle.swift"], "\(seen)")
     }
 
+    /// A bearer token and a Mosyle login leave their actors only as request headers, and only inside AbapitKit: what hands
+    /// them out (`Authorizer`, its `headers(for:)` and `invalidate(rejected:)`) is `package`, never `public`, so the app, the
+    /// screen models and an App Intent can't ask for one (invariant 3).
+    @Test func noCredentialHeaderIsHandedOutsideThePackage() throws {
+        let files = try SourceScan.swiftFiles(in: "Packages/AbapitKit/Sources")
+        let code = files.filter { !$0.path.contains("/TestSupport/") }.map { SourceScan.code($0.text, strings: false) }.joined(separator: "\n")
+        #expect(code.contains("package protocol Authorizer"))
+        for spelling in ["public protocol Authorizer", "public func headers(for", "public func invalidate(rejected"] {
+            #expect(!code.contains(spelling))
+        }
+    }
+
     /// The scan must see the switches it guards, or it passes vacuously.
     @Test func theScanSeesEverySwitch() throws {
         let code = try Self.roots.flatMap { try SourceScan.swiftFiles(in: $0) }.map { SourceScan.code($0.text, strings: true) }.joined()

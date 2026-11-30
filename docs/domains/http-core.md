@@ -54,6 +54,9 @@ and the gate read code, and how they failed: [gates.md](gates.md).
 - **A late 401 must not drop a newer token.** `Authorizer.invalidate(rejected:)` gets the headers the refused
   request carried; the broker drops its token only if they match. One expiry, one mint, however many reads
   were in flight.
+- **A bearer token never leaves AbapitKit as text**: `Authorizer`, `TokenBroker.headers(for:)` and `invalidate(rejected:)` are
+  `package`, so the app, a screen model or an App Intent can't ask for one
+  (`DebugOnlyTests.noCredentialHeaderIsHandedOutsideThePackage`; outside the package the call doesn't compile).
 - **A next link is checked after decoding**: a segment that decodes to `.` or `..` or holds a `/` is refused
   (`.%2e` got past a list of spellings). Foundation re-encodes a bad escape (`%zz` becomes `%25zz`), so that
   case is a literal, not a bypass.

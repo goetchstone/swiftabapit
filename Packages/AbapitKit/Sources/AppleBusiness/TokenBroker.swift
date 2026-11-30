@@ -56,14 +56,14 @@ public actor TokenBroker: Authorizer {
         self.clock = clock
     }
 
-    public func headers(for host: APIHost) async throws -> [String: String] {
+    package func headers(for host: APIHost) async throws -> [String: String] {
         guard host == account.host else { throw AppleAPIError.wrongHost(host.rawValue) }
         let bearer = try await current()
         return ["Authorization": "Bearer " + String(decoding: bearer.bytes, as: UTF8.self)]
     }
 
     /// Drops the token only if the rejected request carried it: a late 401 for an older token keeps the new one.
-    public func invalidate(rejected: [String: String]) {
+    package func invalidate(rejected: [String: String]) {
         guard let token, rejected["Authorization"] == "Bearer " + String(decoding: token.value.bytes, as: UTF8.self) else { return }
         self.token = nil
     }
