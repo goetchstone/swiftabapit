@@ -9,7 +9,7 @@
   named `subjectName` or `actorName`, the webhook views kept what they read whatever its shape, and the event stored its
   resource untouched.
 - **Why not caught:** every canary sat in a string, under a key the mask expected.
-- **Fix:** PRLINK. A list or an object under a common attribute, or under a webhook or delivery attribute that is a scalar in
+- **Fix:** https://github.com/goetchstone/swiftabapit/pull/69. A list or an object under a common attribute, or under a webhook or delivery attribute that is a scalar in
   Apple's contract, is withheld whole (`eventTypes` keeps a list of strings); an event withholds what it doesn't read, `payload`
   excepted; a string that starts with `{` or `[` is read through `AuditEvent.containerText`, as a payload string is. The stems
   and the depth bound are the CSV's.
