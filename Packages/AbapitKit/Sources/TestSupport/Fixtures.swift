@@ -111,6 +111,23 @@ public enum SourceScan {
         return names.contains { !nameOffsets(of: $0, in: code).isEmpty }
     }
 
+    /// The declarations of `keywords` (`let`, `var`, `func`, `protocol`, `extension`, ...) in `file`'s code, in order, each as
+    /// its modifiers, its keyword and its name (`package func headers`, `public extension Vault`),
+    /// read across line breaks and any blanks: `public  func x` and `public` then `func x` on the next line read as
+    /// `public func x`, which a `contains("public func x")` doesn't see. A `names` list holds the names to look for; nil
+    /// takes any. A declaration with no modifier reads with none (`func x`), as do a local and a requirement of a protocol.
+    public static func declarations(in file: File, keywords: [String], named names: [String]? = nil) throws -> [String] {
+        let modifier = #"(?:(?:public|package|internal|private|fileprivate|open|nonisolated|final|override|static|class|mutating|nonmutating|required|convenience|dynamic|lazy|weak|unowned|indirect|distributed|consuming|borrowing|isolated|optional|@\w+)(?:\([^)]*\))?\s+)"#
+        let name = names.map { "(?:" + $0.joined(separator: "|") + ")" } ?? #"[\w.]+"#
+        let pattern = #"(?:^|[^\w.])((?:"# + modifier + #")*)("# + keywords.joined(separator: "|") + #")\s+("# + name + #")\b"#
+        let regex = try Regex(pattern)
+        let code = Self.code(file.text, strings: false)
+        return code.matches(of: regex).map { match in
+            let modifiers = (match.output[1].substring ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            return [modifiers, String(match.output[2].substring ?? ""), String(match.output[3].substring ?? "")].filter { !$0.isEmpty }.joined(separator: " ")
+        }
+    }
+
     /// What a scan reports: `what` on line `line` (from 1) of `path`.
     public struct Spot: Sendable, Equatable, CustomStringConvertible {
         public let path: String

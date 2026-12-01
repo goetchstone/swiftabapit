@@ -4,7 +4,7 @@ import Wire
 
 /// What authenticates a request: Apple's `TokenBroker`, Mosyle's session. Headers are added at send time
 /// and never stored with the request (a held write's digest excludes them, plan §3.8).
-public protocol Authorizer: Sendable {
+package protocol Authorizer: Sendable {
     func headers(for host: APIHost) async throws -> [String: String]
     /// A 401 for a request sent with `rejected`: drop the cached credential if it is still that one, so the next
     /// `headers` mints a fresh one. A late 401 for an older token must not throw away a newer one (Phase 1a's
