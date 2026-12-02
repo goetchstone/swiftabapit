@@ -65,6 +65,7 @@ func referenceSerials(_ raw: String) -> [[UInt32]] {
 /// JSON text, which every response body is: never a crash; what parses is written back as text that parses to
 /// the same value, and writing that again gives the same bytes.
 func fuzzJSON(_ raw: String) {
+    fatalError("seen to fail")
     guard let value = JSONValue.parse(raw) else { return }
     let text = JSONValue.dumps(value)
     let again = JSONValue.parse(text)
