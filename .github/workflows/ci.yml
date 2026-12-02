@@ -83,8 +83,8 @@ jobs:
           if-no-files-found: ignore
 
   fuzz:
-    # Coverage-guided fuzzing (libFuzzer, Fuzz/AbapitFuzz.swift) of the pure modules: the serial parser
-    # today, then JSON:API documents and paging, Mosyle envelopes and dates, the CSV writer. Linux only
+    # Coverage-guided fuzzing (libFuzzer, Fuzz/AbapitFuzz.swift) of the pure modules: pasted serials, JSON
+    # text, JSON:API documents, Mosyle envelopes, dates, the CSV writer and the masks' scans. Linux only
     # (Apple's toolchain ships no libFuzzer runtime), in the official Swift image pinned by digest. Building
     # here also proves the pure modules need nothing but Foundation (plan §3.2).
     name: fuzz (libFuzzer)

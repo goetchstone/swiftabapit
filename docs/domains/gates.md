@@ -30,6 +30,7 @@ mutant manifests).
   inbound doors and two are guards (the date value JSON can't hold, and `LSEnvironment`); the thirteen added after a review
   are the stamps' type and name, a nested app or extension in `Contents` or `Resources`, a file in a folder the build
   never writes, a scripting definition, `InfoPlist.*` files, a symlink, and a nested app in `MacOS`.
+- `Fuzz/AbapitFuzz.swift`, `Fuzz/corpus/`, `Fuzz/abapit.dict`, `scripts/fuzz.sh` — CI's `fuzz (libFuzzer)` job, on Linux: the pure modules compiled as one module; an input's first byte picks the target, and a failed property traps.
 - `scripts/check_graph.py`, `scripts/check_text.py` — the manifest SwiftPM evaluates; invisible characters.
 - `scripts/check_graph_selftest.py`, `scripts/check_text_selftest.py` — those two checks' standing mutants:
   15 changed manifests, one for each refusal the graph check can print (`scripts/test.sh`), and 14 files in
@@ -205,3 +206,4 @@ mutant manifests).
 - **A Release use of `NSWorkspace` or `openURL`** (opening an activity's `downloadUrl` in the browser, by design): a
   reviewed change that excuses the one file by name in `RouteTests` and takes `NSWorkspace` out of the gate's import
   list, with an https-only check and its test in the same PR.
+- **A new parser of pasted or API text in a pure module:** append its function to `targets` in `Fuzz/AbapitFuzz.swift` (never insert: an index is a seed's first byte), add a seed in `Fuzz/corpus/` whose first byte is that index, and see CI's fuzz job go red on a deliberate `fatalError()` in it. A crash the job finds is a finding (`post-failure`), never a property to loosen. Not fuzzed: `ProfileText.init`, whose property-list reader is Foundation's and differs on Linux.

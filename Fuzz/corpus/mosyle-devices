@@ -1,0 +1,1 @@
+{"status": "OK", "response": [{"status": "OK", "devices": [{"serial_number": "TEST0001", "deviceudid": "0000-1", "os": "mac", "date_last_beat": "1700000000"}], "rows": "1"}]}
