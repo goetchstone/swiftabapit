@@ -1256,7 +1256,7 @@ second address's password, a scheme-less location's query before a glued scheme,
 masked. Not changed: one Apple MDM model for every window (apple-reads runbook). S1's team build passed 2026-11-19; the
 first acceptance pass over Apple Business ran that day (apple-reads runbook). Since §8.0's step 2 (`contract-2.8`): 53 audit types, the three webhook ones in Access & Security; the device
 list paged by cursor; the acceptance pass 28 Business-only lines, the webhooks' three among them.
-The profile mask on the Content inspector is a denylist, now said so in its comments and its accessibility label; the operator, 2026-12-02 ("Hide URL credentials too (Recommended)"): the mask will also hide credentials inside URLs, as a planned follow-up change, not built yet.
+The profile mask on the Content inspector is a denylist, now said so in its comments and its accessibility label; the operator, 2026-12-02 ("Hide URL credentials too (Recommended)"): the mask also hides credentials inside URLs, built: each URL's user information and its credential-named query and fragment parameters, in any string under any key (`ProfileURLs`; apple-reads runbook).
 
 **Owns:** `AppleModels/` (remaining types), `AppleBusiness/` reads, `Reports/{stats,audit}`,
 `App/Screens/{People,Content,AppleMDM,Audit,Dashboard}`.
