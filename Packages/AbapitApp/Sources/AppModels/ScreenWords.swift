@@ -30,6 +30,13 @@ public enum ScreenWords {
     /// What a School org's Overview and Settings say until a school has tested the app (the operator, 2026-11-12).
     public static let schoolUnverified = "Apple School Manager support is built from Apple's published documentation and isn't verified on a live tenant yet."
 
+    /// The key-import alert's message (plan section 3.4.1 step 8: tell the operator where the original file is and offer to
+    /// move it to the Trash): moving a file to the Trash doesn't erase it, so the sentence says it stays readable there.
+    public static func keyFileNote(path: String?) -> String {
+        "The key is in this Mac's Keychain now. The file is still at " + (path ?? "its place")
+            + "; anyone who can read it can use the API account. Moving it to the Trash doesn't erase it: it stays readable there until you empty the Trash."
+    }
+
     /// Why a list's Export is off, in words, by one rule for every screen: still loading; partial (the `read` rows of a walk
     /// that failed or was refused are never exported as if whole: the file couldn't say so); or nothing `shown` to export.
     /// Nil when it exports: a list the page cap stopped exports, as its banner says "showing N of ≥M".

@@ -63,7 +63,7 @@ struct ContentInspectorView: View {
                             Text(profile)
                                 .font(.system(.caption, design: .monospaced))
                                 .textSelection(.enabled)
-                                .accessibilityLabel("The profile, its secrets masked")
+                                .accessibilityLabel("The profile, with the values that look secret masked")
                                 .accessibilityIdentifier("content.inspector.profile")
                         }
                     }

@@ -1,8 +1,11 @@
 import Foundation
 
 /// A custom setting's `configurationProfile` as the configuration detail shows it (plan Phase 2): the property list
-/// pretty-printed, with every secret masked (invariant 11); a signed profile never shown; anything else a short note,
-/// never the value. A profile can hold Wi-Fi and VPN passwords, shared secrets and a certificate's private key.
+/// pretty-printed, with every value masked that its key's name or its own shape marks as a secret (invariant 11); a
+/// signed profile never shown; anything else a short note, never the value. A profile can hold Wi-Fi and VPN passwords,
+/// shared secrets and a certificate's private key. The mask is a denylist for this display only: a secret under a key no
+/// stem names, or inside a string (a URL's `user:password@`, an `Authorization` value), shows, which is why this text
+/// never reaches a CSV or the acceptance pass (docs/domains/apple-reads.md, "Not caught").
 ///
 /// It reads what Apple may send: XML text (Apple's examples) or base64 (Apple types the field `byte`) of an XML or a
 /// binary property list. The text is bounded before anything reads it, and the property-list readers in Foundation,

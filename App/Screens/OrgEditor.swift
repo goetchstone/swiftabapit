@@ -94,7 +94,7 @@ struct OrgEditor: View {
             Button("Move to Trash", role: .destructive) { trash() }
             Button("Keep It") { offerTrash = nil; dismiss() }
         } message: {
-            Text("The key is in this Mac's Keychain now. The file is still at \(offerTrash?.path(percentEncoded: false) ?? "its place"); anyone who can read it can use the API account.")
+            Text(ScreenWords.keyFileNote(path: offerTrash?.path(percentEncoded: false)))
         }
         .interactiveDismissDisabled(saving)
         .onAppear(perform: fill)

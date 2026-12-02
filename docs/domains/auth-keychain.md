@@ -106,6 +106,7 @@ On an ad-hoc build every data-protection call is expected to fail with `errSecMi
   organization reads the index, so it can't list an item that outlived its index entry.
 - **The PEM text can't be wiped.** `KeyImport` zeroes its read buffer, but the `String` copies it parses
   live until Swift frees them. Accepted: the key leaves memory for the Keychain at once.
+- **The Trash keeps the key file whole** until it is emptied: the import's alert says so (`ScreenWords.keyFileNote`).
 - **The session counts sleep**: `ContinuousClock`, not `SuspendingClock` (GamGUI failure-log
   2026-09-24).
 - **Keychain calls block on a prompt**: run them on a GCD thread, never the main thread or the
