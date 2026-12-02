@@ -128,6 +128,8 @@ struct ProfileURLTests {
         ("https://h.example.com/?api%5Fkey=k-17&client_secret=s-18", "https://h.example.com/?api%5Fkey=********&client_secret=********"),
         ("https://h.example.com/?pass%77ord=pw-26&v=2", "https://h.example.com/?pass%77ord=********&v=2"),
         ("https://h.example.com/?enrolment_key=e-19&licence_key=l-20", "https://h.example.com/?enrolment_key=********&licence_key=********"),
+        ("https://h.example.com/?userpass=p-28&x-hmac=h-29&totp=o-30&otp=o-31&v=1",
+         "https://h.example.com/?userpass=********&x-hmac=********&totp=********&otp=********&v=1"),
         ("https://h.example.com/;x?jsessionid=j-21&sid=s-22&pass=p-23&session=s-24",
          "https://h.example.com/;x?jsessionid=********&sid=********&pass=********&session=********"),
         // A credential's value holding a `?` or an address is masked whole; an empty one stays empty.
@@ -188,12 +190,66 @@ struct ProfileURLTests {
         }
     }
 
-    /// Masking is linear: nested addresses and parameters, each read once, over most of a megabyte.
-    @Test(.timeLimit(.minutes(1))) func manyNestedAddressesAreReadOnce() {
-        let text = "https://h.example.com/?a=" + String(repeating: "x=//b?token=", count: 60_000) + "end"
-        let shown = ProfileURLs.masking(text)
+    /// The two adversarial inputs below, at `count` repeats: nested addresses each opening a query, and addresses each with
+    /// a user.
+    static func nested(_ count: Int) -> String { "https://h.example.com/?a=" + String(repeating: "x=//b?token=", count: count) + "end" }
+    static func users(_ count: Int) -> String { String(repeating: "=//u:p@h", count: count) }
+
+    /// Nested addresses and parameters are masked, each read once: kept small, so a quadratic mutant fails
+    /// `maskingGrowsLinearly` rather than hanging here.
+    @Test func manyNestedAddressesAreReadOnce() {
+        let shown = ProfileURLs.masking(Self.nested(5_000))
         #expect(!shown.contains("end") && shown.hasPrefix("https://h.example.com/?a=x=//b?token=********"))
-        let users = String(repeating: "=//u:p@h", count: 100_000)
-        #expect(ProfileURLs.masking(users) == String(repeating: "=//********@h", count: 100_000))
+        #expect(ProfileURLs.masking(Self.users(10_000)) == String(repeating: "=//********@h", count: 10_000))
+    }
+
+    /// Four times the input takes about four times as long, not sixteen: the best of five runs at 500 and 2,000 repeats of
+    /// each input (the coordinating session, 2026-12-02: a quadratic mutant hung the test above rather than failing it;
+    /// measured 3.9 here and 16.4 with parameters re-read).
+    @Test func maskingGrowsLinearly() {
+        let clock = ContinuousClock()
+        func best(_ text: String) -> Duration { (0..<5).map { _ in clock.measure { _ = ProfileURLs.masking(text) } }.min()! }
+        for input in [Self.nested, Self.users] {
+            let small = best(input(500)), large = best(input(2_000))
+            #expect(large / small < 8, "\(small) at 500, \(large) at 2,000")
+        }
+    }
+
+    /// A long name, a parameter's or a key's, is read in time linear in its length: `s…s` and `code…code`, each a plural or
+    /// a trailing word the ending check strips, doubling to 200 KB under a bound each (the coordinating session,
+    /// 2026-12-02: the check copied the word at each step, so a 20 KB name took 7 s, on the main actor). It stops at the
+    /// first size over the bound, so a quadratic check fails within seconds rather than running for minutes.
+    @Test func aLongNameIsReadInLinearTime() {
+        let clock = ContinuousClock()
+        for size in [12_500, 25_000, 50_000, 100_000, 200_000] {
+            for name in [String(repeating: "s", count: size), String(repeating: "code", count: size / 4)] {
+                let elapsed = clock.measure {
+                    _ = ProfileURLs.masking("https://h.example.com/?\(name)=x")
+                    _ = ProfileText("<plist version=\"1.0\"><dict><key>\(name)</key><string>x</string></dict></plist>")
+                }
+                #expect(elapsed < .seconds(5), "\(name.prefix(4))… at \(size) bytes took \(elapsed)")
+                guard elapsed < .seconds(5) else { return }
+            }
+        }
+    }
+
+    /// A parameter name past `maximumNameBytes` is masked unread; one at the bound is read as any other.
+    @Test func aParameterNamePastTheBoundIsMasked() {
+        let long = String(repeating: "a", count: ProfileURLs.maximumNameBytes + 1)
+        let atBound = String(repeating: "a", count: ProfileURLs.maximumNameBytes)
+        #expect(ProfileURLs.masking("https://h.example.com/?\(long)=v&x=1") == "https://h.example.com/?\(long)=********&x=1")
+        #expect(ProfileURLs.masking("https://h.example.com/?\(atBound)=v&x=1") == "https://h.example.com/?\(atBound)=v&x=1")
+    }
+
+    /// A URL that starts its string runs past a blank but ends at a line or a tab, so the next line is never read as its
+    /// user; on one line, text after a blank up to an `@` is (documented, over-masked).
+    @Test func aURLThatStartsItsStringEndsAtItsLine() {
+        for kept in ["https://example.com\nContact it@example.com", "https://example.com\r\nContact it@example.com",
+                     "https://example.com\tit@example.com"] {
+            #expect(ProfileURLs.masking(kept) == kept)
+        }
+        #expect(ProfileURLs.masking("https://u:pw-27@h.example.com/\nuser it@example.com") == "https://********@h.example.com/\nuser it@example.com")
+        #expect(ProfileURLs.masking("https://deploy:my pw@h.example.com/\nnext") == "https://********@h.example.com/\nnext")
+        #expect(ProfileURLs.masking("https://example.com is our site, email it@example.com") == "https://********@example.com")
     }
 }

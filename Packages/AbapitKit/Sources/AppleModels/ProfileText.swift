@@ -409,17 +409,20 @@ enum ProfileSecrets {
     }
 
     /// Whether `text` ends in one of `ends`, past any plural `s` and `trailingWords` at its end: `pins`, `pincode`,
-    /// `devicepincodes`, `passcodevalue`.
+    /// `devicepincodes`, `passcodevalue`. Each word tried is `text` up to an end index, never a copy, and each index is
+    /// tried once, so a key or a URL parameter's name of `s…s` or `code…code` costs its length times the endings, not its
+    /// length squared (the coordinating session, 2026-12-02: a 20 KB name took 7 s, on the main actor).
     static func endsIn(_ text: String, _ ends: [String]) -> Bool {
-        var pending = [Array(text.utf8)], seen: Set<[UInt8]> = []
-        while let word = pending.popLast() {
-            guard seen.insert(word).inserted, !word.isEmpty else { continue }
-            func endsIn(_ end: String) -> Bool { word.suffix(end.utf8.count).elementsEqual(end.utf8) }
-            if ends.contains(where: endsIn) { return true }
-            if word.last == UInt8(ascii: "s") { pending.append(Array(word.dropLast())) }
-            for trailing in trailingWords where word.count > trailing.utf8.count && endsIn(trailing) {
-                pending.append(Array(word.dropLast(trailing.utf8.count)))
-            }
+        let bytes = Array(text.utf8), endings = ends.map { Array($0.utf8) }, trailing = trailingWords.map { Array($0.utf8) }
+        func endsAt(_ end: Int, _ word: [UInt8]) -> Bool {
+            word.count <= end && bytes[end - 1] == word.last && bytes[(end - word.count)..<end].elementsEqual(word)
+        }
+        var pending = [bytes.count], seen: Set<Int> = []
+        while let end = pending.popLast() {
+            guard end > 0, seen.insert(end).inserted else { continue }
+            if endings.contains(where: { endsAt(end, $0) }) { return true }
+            if bytes[end - 1] == UInt8(ascii: "s") { pending.append(end - 1) }
+            for word in trailing where end > word.count && endsAt(end, word) { pending.append(end - word.count) }
         }
         return false
     }
@@ -556,8 +559,9 @@ enum ProfileSecrets {
 /// slash or a backslash after it (`https://`, `smb://`, `ldap://`, `vnc://`, and the `https:/` and `https:\\` a browser
 /// reads as `https://`), or at a `//` that follows no scheme character, slash or `:` (`url=//user:pw@host`). One letter
 /// is a drive (`C:\`), not a scheme; and a `:` with no slash after it is none, so an email address (`it@example.com`,
-/// `mailto:it@example.com`, `Contact: it@example.com`) and a time (`10:30`) are never altered. A string with no URL comes
-/// back as it came, byte for byte.
+/// `mailto:it@example.com`, `Contact: it@example.com`) and a time (`10:30`) are not URLs. A string with no URL comes
+/// back as it came, byte for byte; an email address after a URL that starts its string, on the same line, can be masked
+/// as that URL's user (below).
 ///
 /// What is masked, in each URL found (an address inside another's path or query is found and masked as its own):
 /// - its **user information**, everything before the authority's last `@` (an unencoded `@` in a password reads as
@@ -568,37 +572,48 @@ enum ProfileSecrets {
 ///   and `;`, its name and `=` kept; an empty value stays empty.
 ///
 /// A URL runs to the next ASCII blank or control character, `"`, `<`, `>` or `` ` `` (none can be in a URL), except a
-/// URL that starts the string (after blanks): it is the whole string, so a blank a client would encode can't cut its user,
-/// password or query short (`https://deploy:my pw@host/`). Errs toward hiding: punctuation glued after a credential's
-/// value goes with it, and text after a blank in such a string, up to an `@` ahead of any `/`, `?` or `#`, reads as a user.
+/// URL that starts the string (after blanks): it runs past blanks to the first control character (a new line, a tab) or
+/// the string's end, so a blank a client would encode can't cut its user, password or query short
+/// (`https://deploy:my pw@host/`), while a URL on its own line leaves the next line alone (the coordinating session,
+/// 2026-12-02). Errs toward hiding: punctuation glued after a credential's value goes with it; and in a string that
+/// starts with a URL with no `/`, `?` or `#` after its host, text after a blank on the same line, up to its last `@`,
+/// reads as a user and is masked: `https://example.com is our site, email it@example.com` shows as
+/// `https://********@example.com`, the email address's domain where the host was.
 /// Not caught: a credential in a URL's host or path (`https://hooks.example.com/T0/B0/token`, `;jsessionid=`), a bare
-/// query with no name (`?<token>`), a parameter whose name marks nothing (`?code=`, `?state=`), a URL with no scheme and
+/// query with no name (`?<token>`), a parameter whose name marks nothing (`?code=`, `?state=`, `?p=`), a name
+/// percent-encoded twice (`pass%2577ord`), a one-letter scheme (read as a drive), a URL with no scheme and
 /// no `//` (`host/a.pkg?sig=…`, `user:pw@host`), a `//` glued to a word, a URL percent-encoded inside another
 /// (`?next=https%3A%2F%2Fuser%3Apw%40host`), a blank inside a credential of a URL that doesn't start its string, an
 /// unencoded `/`, `?` or `#` inside a password, and a URL in a dictionary's key (keys are shown as they came).
 enum ProfileURLs {
     /// A parameter is a credential by the key mask's rules (`ProfileSecrets.isSecret`: `password`, `pwd`, `token`,
     /// `access_token`, `client_secret`, `api_key`, `X-Amz-Security-Token`, …), so a parameter and a key named alike are
-    /// masked alike; by one of `exactNames` (`auth`, `sig`, `sid`, `pass`, `session`), too short to find inside a longer
-    /// name; or by ending in one of `nameEndings`, past a plural and a trailing `code`, `number` or `value`
-    /// (`ProfileSecrets.endsIn`): Google's `key`, Azure's `subscription-key`, a vendor's `enrolment_key` or `licence_key`,
-    /// S3's and Google Cloud's `X-Amz-Signature` and `X-Goog-Signature`, Azure's SAS `sig`, `basic_auth`, `authcode`,
-    /// `jsessionid`, `PHPSESSID`. The executor's choice, made to err toward hiding: a `publickey` or `sortkey` value is
-    /// masked too, and the note counts it. `code` alone is not (a country, a promotion, a product code; an OAuth code is
+    /// masked alike; by one of `exactNames` (`auth`, `sig`, `sid`, `session`), too short to find inside a longer name; or
+    /// by ending in one of `nameEndings`, past a plural and a trailing `code`, `number` or `value` (`ProfileSecrets.endsIn`):
+    /// Google's `key`, Azure's `subscription-key`, a vendor's `enrolment_key` or `licence_key`, S3's and Google Cloud's
+    /// `X-Amz-Signature` and `X-Goog-Signature`, Azure's SAS `sig`, `basic_auth`, `authcode`, `jsessionid`, `PHPSESSID`;
+    /// and `pass` (`userpass`), `hmac` and `otp` (`totp`), which the coordinating session added, 2026-12-02. A name longer
+    /// than `maximumNameBytes` is masked unread. The executor's choice, made to err toward hiding: a `publickey`, `sortkey`
+    /// or `compass` value is masked too, and the note counts it. `code` alone is not (a country, a promotion, a product code; an OAuth code is
     /// single-use and isn't written into a profile).
-    static let exactNames = ["auth", "sig", "sid", "pass", "session"]
-    static let nameEndings = ["key", "sig", "signature", "auth", "authorization", "sessionid", "sessid"]
+    static let exactNames = ["auth", "sig", "sid", "session"]
+    static let nameEndings = ["key", "sig", "signature", "auth", "authorization", "sessionid", "sessid", "pass", "hmac", "otp"]
+    /// The longest parameter name read, in bytes: a longer one is no name a service uses, and its value is masked unread,
+    /// so a name of most of a megabyte costs nothing to fold (the coordinating session, 2026-12-02).
+    static let maximumNameBytes = 256
 
-    /// `text` with every URL credential in it masked, or `text` itself when it holds none. Linear in the text's length: each
-    /// URL's end, query and fragment are looked up, not searched for, and each parameter is read once, however many URLs
-    /// nest (a profile's string can be most of a megabyte).
+    /// `text` with every URL credential in it masked, or `text` itself when it holds none. Linear in the text's length:
+    /// each URL's end, query and fragment are looked up, not searched for; each authority and each parameter is read once,
+    /// however many URLs nest; and a name is read for a credential in time linear in its length, never past
+    /// `maximumNameBytes` (a profile's string can be most of a megabyte, and the detail is built on the main actor).
     static func masking(_ text: String) -> String {
         let bytes = Array(text.utf8), count = bytes.count
         guard bytes.contains(slash) || bytes.contains(backslash) else { return text }
-        // From each index, the first that ends a URL in other text, the first `?` and the first `#`.
-        var nextEnd = Array(repeating: count, count: count + 1), nextQuery = nextEnd, nextFragment = nextEnd
+        // From each index, the first that ends a URL in other text, the first control character, `?` and `#`.
+        var nextEnd = Array(repeating: count, count: count + 1), nextControl = nextEnd, nextQuery = nextEnd, nextFragment = nextEnd
         for index in stride(from: count - 1, through: 0, by: -1) {
             nextEnd[index] = ends(bytes[index]) ? index : nextEnd[index + 1]
+            nextControl[index] = bytes[index] < 0x20 || bytes[index] == 0x7F ? index : nextControl[index + 1]
             nextQuery[index] = bytes[index] == question ? index : nextQuery[index + 1]
             nextFragment[index] = bytes[index] == hash ? index : nextFragment[index + 1]
         }
@@ -610,8 +625,9 @@ enum ProfileURLs {
                 index += 1
                 continue
             }
-            // A URL that starts the string is the whole string; any other ends where other text does.
-            let end = start == first ? last : nextEnd[authority]
+            // A URL that starts the string runs past blanks to its first control character (a line, a tab) or the
+            // string's end; any other ends where other text does.
+            let end = start == first ? min(last, nextControl[authority]) : nextEnd[authority]
             let authorityEnd = bytes[authority..<end].firstIndex { [slash, backslash, question, hash].contains($0) } ?? end
             if let at = bytes[authority..<authorityEnd].lastIndex(of: UInt8(ascii: "@")), at > authority {
                 ranges.append(authority..<at)
@@ -637,6 +653,7 @@ enum ProfileURLs {
     /// key is (`ProfileSecrets.letters`: case, punctuation and numbers don't hide it, so `API-Key`, `X-Amz-Signature`
     /// and `token2` are one).
     static func credentialName(_ name: String) -> Bool {
+        guard name.utf8.count <= maximumNameBytes else { return true }
         let decoded = name.removingPercentEncoding ?? name
         let letters = ProfileSecrets.letters(decoded)
         return ProfileSecrets.isSecret(decoded) || exactNames.contains { $0.utf8.elementsEqual(letters.utf8) }
