@@ -206,4 +206,13 @@ mutant manifests).
 - **A Release use of `NSWorkspace` or `openURL`** (opening an activity's `downloadUrl` in the browser, by design): a
   reviewed change that excuses the one file by name in `RouteTests` and takes `NSWorkspace` out of the gate's import
   list, with an https-only check and its test in the same PR.
+- **What the ten fuzz targets are** (index: target): 0 pasted serials, 1 JSON text, 2 a JSON:API document and an error body,
+  3 a Mosyle envelope and its adapters, 4 dates and timestamps, 5 the CSV writer, 6 a webhook address's mask and the
+  profile scans, 7 `ProfileURLs.masking` (a canary placed as a URL's password and as a `password` query value must not
+  survive; masking twice is not idempotent, so that is not checked), 8 `CSV.text` (a canary under every key
+  `ExportPolicy.isSensitive` flags, as an object, as JSON text in a cell and in a list, must not reach the text; the seed
+  holds such keys, since the fuzzer alone does not find them quickly), 9 `AuditEvent` and the webhook views (no crash).
+  CI runs two fuzz commands: the first on inputs up to 4096 bytes, the second with `-len_control=0 -max_len=65536
+  -timeout=10`, so long inputs are tried (the first never passed 366 bytes). Together they take about 4 minutes of the
+  job's 20.
 - **A new parser of pasted or API text in a pure module:** append its function to `targets` in `Fuzz/AbapitFuzz.swift` (never insert: an index is a seed's first byte), add a seed in `Fuzz/corpus/` whose first byte is that index, and see CI's fuzz job go red on a deliberate `fatalError()` in it. A crash the job finds is a finding (`post-failure`), never a property to loosen. Not fuzzed: `ProfileText.init`, whose property-list reader is Foundation's and differs on Linux.

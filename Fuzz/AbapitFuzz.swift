@@ -6,7 +6,8 @@
 // input. A failed property traps, which libFuzzer reports as a crash and saves the input. The targets, by
 // first byte modulo their count: 0 pasted serials, 1 JSON text, 2 a JSON:API document and an error body,
 // 3 a Mosyle envelope and its adapters, 4 dates and timestamps, 5 the CSV writer, 6 the masks of a webhook
-// address and the scans that bound a profile. A new parser of pasted or API text is added at the END of
+// address and the scans that bound a profile, 7 the URL mask of a profile's text, 8 the CSV text of an export
+// (nested values withheld), 9 an audit event and the webhook views. A new parser of pasted or API text is added at the END of
 // `targets`, with a seed in Fuzz/corpus whose first byte is its index: an index never changes, or the seeds
 // would feed another target.
 
@@ -17,7 +18,7 @@ public func fuzz(_ data: UnsafePointer<UInt8>, _ size: Int) -> Int32 {
     let bytes = Array(UnsafeBufferPointer(start: data, count: size))
     guard let selector = bytes.first else { return 0 }
     let text = String(decoding: bytes.dropFirst(), as: UTF8.self)
-    let targets: [(String) -> Void] = [serials, fuzzJSON, fuzzDocument, fuzzMosyle, fuzzDates, fuzzCSV, fuzzMasks]
+    let targets: [(String) -> Void] = [serials, fuzzJSON, fuzzDocument, fuzzMosyle, fuzzDates, fuzzCSV, fuzzMasks, fuzzURLCanary, fuzzCSVText, fuzzAudit]
     targets[Int(selector) % targets.count](text)
     return 0
 }
@@ -192,4 +193,67 @@ func fuzzMasks(_ raw: String) {
             require(containers >= 0 && containers <= candidate.count, "masks: more containers than bytes")
         }
     }
+}
+
+/// A string that must never reach a mask's output once it is planted where a credential sits.
+let canary = "QzCANARYq7"
+
+func occurrences(_ haystack: String, of needle: String) -> Int {
+    let hay = Array(haystack.utf8), pin = Array(needle.utf8)
+    var found = 0, index = 0
+    while index + pin.count <= hay.count {
+        if hay[index..<(index + pin.count)].elementsEqual(pin) { found += 1; index += pin.count } else { index += 1 }
+    }
+    return found
+}
+
+/// The URL mask of a profile's text: never a crash; a canary placed as a URL's password, and as a query
+/// parameter named `password`, between the two halves of the input (split at the first NUL) is gone from the
+/// output. Masking twice is not idempotent, and that is no leak, so it isn't checked.
+func fuzzURLCanary(_ raw: String) {
+    _ = ProfileURLs.masking(raw)
+    let parts = raw.split(separator: "\u{0}", maxSplits: 1, omittingEmptySubsequences: false)
+    let prefix = String(parts[0]), suffix = parts.count > 1 ? String(parts[1]) : ""
+    let already = occurrences(prefix, of: canary) + occurrences(suffix, of: canary)
+    let userinfo = prefix + " https://user:" + canary + "@h.example/" + suffix
+    require(occurrences(ProfileURLs.masking(userinfo), of: canary) <= already, "URL mask: a password in a URL's userinfo survived in \(userinfo.debugDescription)")
+    let query = prefix + " https://h.example/p?password=" + canary + "&x=1 " + suffix
+    require(occurrences(ProfileURLs.masking(query), of: canary) <= already, "URL mask: a password in a query survived in \(query.debugDescription)")
+}
+
+/// A parsed value with a canary in place of every non-null value under a key `ExportPolicy.isSensitive` flags.
+func plant(_ value: JSONValue) -> JSONValue {
+    switch value {
+    case .array(let items): return .array(items.map(plant))
+    case .object(let object):
+        var out = JSONObject()
+        for (key, inner) in object { out[key] = ExportPolicy.isSensitive(key) && inner != .null ? .string(canary) : plant(inner) }
+        return .object(out)
+    default: return value
+    }
+}
+
+/// The CSV text of an export: never a crash; with a canary under every sensitive key of a parsed value, put in
+/// a cell as an object, as JSON text and in a list, none reaches the text.
+func fuzzCSVText(_ raw: String) {
+    guard let value = JSONValue.parse(raw) else { return }
+    let planted = plant(value)
+    let attributes: JSONObject = ["a": planted, "b": .string(planted.jsonText), "c": .array([planted, .string(planted.jsonText)])]
+    let out = CSV.text([CSV.Item(id: "x", attributes: attributes)], columns: ExportPolicy.Columns(["a", "b", "c"]))
+    require(occurrences(raw, of: canary) > 0 || occurrences(out, of: canary) == 0, "CSV text: a sensitive value reached the export of \(raw.debugDescription)")
+}
+
+/// An audit event and the webhook views, built from one parsed object as each one's attributes: never a crash in
+/// the audit event's withholding and payload reading, a webhook, a delivery, an event or a payload.
+func fuzzAudit(_ raw: String) {
+    guard let object = JSONValue.parse(raw)?.object else { return }
+    let event = AuditEvent(resource: Resource(type: "auditEvents", id: "1", attributes: object))
+    _ = (event.payload, event.payloadProblems, event.unreadAttributes, event.actorName, event.subjectName, "\(event.resource)")
+    let webhook = Webhook(resource: Resource(type: "webhooks", id: "1", attributes: object))
+    _ = (webhook.destination, webhook.eventTypes, webhook.misreadLists, "\(webhook)")
+    let delivery = WebhookDelivery(resource: Resource(type: "webhookDeliveries", id: "1", attributes: object))
+    _ = (delivery.request?.destination, delivery.response?.hasBody, delivery.errorMessage, delivery.unreadNested, delivery.misreadObjects, "\(delivery)")
+    let hook = WebhookEvent(resource: Resource(type: "webhookEvents", id: "1", attributes: object))
+    _ = (hook.payload?.serialNumber, hook.payload?.unreadKeys, hook.payload?.instance, hook.payloadProblem, hook.created, hook.eventType, hook.isPing)
+    _ = (WebhookPayload(object).type, WebhookPayload(object).unreadKeys)
 }

@@ -37,3 +37,12 @@
 "<dict>"
 "</dict>"
 "bplist00"
+# Targets 7 to 9: keys the export policy withholds, and the parts of a URL a mask reads.
+"password"
+"token"
+"secret"
+"\"password\""
+"\"token\""
+"\"auditEvents\""
+"https://u:p@h.example/"
+"?password="
