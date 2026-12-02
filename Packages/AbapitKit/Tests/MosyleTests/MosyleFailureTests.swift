@@ -1067,6 +1067,30 @@ struct MosyleFailureTests {
         #expect(names == ["A", "B", "C", "D", "N1", "S", "Z1", "Z2", "Z4", "T1", "B1", "F1", "F3", "L1", "L2"])
     }
 
+
+    /// Invariant 6 on the path the app runs: the golden's `dedupe_devices` cases through `MosyleClient.devices()` and
+    /// the strict stub, so the key the client uses is the one the golden holds. The client had its own copy, which
+    /// failed four of the twelve (canonically equivalent serials merged, a serial that is an object fell through to
+    /// the UDID, and past `Int`'s range an integer and an equal float stayed two) with every parity test green.
+    @Test func theClientDeduplicatesAsTheGoldenDoes() async throws {
+        let cases = (try Fixtures.parityValue("mosyle")["cases"]?.array ?? []).compactMap(\.object)
+            .filter { $0["function"]?.string == "dedupe_devices" }
+        #expect(cases.count == 12)
+        for (index, item) in cases.enumerated() {
+            let text = try #require(item["input_json"]?.string, "case \(index)")
+            let parsed: JSONValue = try #require(JSONValue.parse(text), "case \(index)")
+            var rows = (parsed.array ?? []).compactMap(\.object)
+            for position in rows.indices {
+                rows[position]["device_name"] = .string(JSONValue.dumps(rows[position]["custom_index"] ?? .null))
+            }
+            let harness = try await Harness()
+            harness.stub.add(devices: rows, os: "mac")
+            let kept = try await harness.devices().flatMap(\.items).compactMap { $0.attributes["deviceName"]?.string }
+            let expected = (item["expected"]?.array ?? []).map(JSONValue.dumps)
+            #expect(kept.map { Array($0.utf8) } == expected.map { Array($0.utf8) }, "case \(index): \(text), kept \(kept)")
+        }
+    }
+
     /// A cap page that adds nothing new is the end, not a cut: a list that wraps on the cap's page isn't marked.
     @Test func aCapPageWithNothingNewIsNotACut() async throws {
         let harness = try await Harness(pageCap: 2)
