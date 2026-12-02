@@ -1,0 +1,1 @@
+{"response": {"compliance": {"x": {"Logs": [{"Timestamp": "01:00 PM - 03/12/2024", "RuleName": "r", "Status": "s"}]}}, "users": [{"name": "A", "email": "a@example.com"}]}}

@@ -1,0 +1,1 @@
+{"data": [{"type": "orgDevices", "id": "TEST0001", "attributes": {"serialNumber": "TEST0001"}, "relationships": {"assignedServer": {"data": {"type": "mdmServers", "id": "1"}}}}], "included": [{"type": "mdmServers", "id": "1"}], "links": {"next": "https://example.com/v1/orgDevices?cursor=abc"}, "meta": {"paging": {"total": 2, "nextCursor": "abc"}}}
