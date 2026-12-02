@@ -538,7 +538,8 @@ public struct ContentDetail: Sendable {
     /// Said where a blueprint's members are shown: which are named, from which lists, and which are listed by ID and why
     /// (`ContentWords.naming`); nil when every member shown is named, or none is shown.
     public let membersListNote: String?
-    /// A custom setting's profile, pretty-printed with every secret masked.
+    /// A custom setting's profile, pretty-printed, with the values `ProfileText` reads as secrets masked (a denylist: a
+    /// secret it doesn't recognise shows).
     public let profile: String?
     /// What was masked in it, or why it isn't shown.
     public let profileNote: String?
