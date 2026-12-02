@@ -538,8 +538,8 @@ public struct ContentDetail: Sendable {
     /// Said where a blueprint's members are shown: which are named, from which lists, and which are listed by ID and why
     /// (`ContentWords.naming`); nil when every member shown is named, or none is shown.
     public let membersListNote: String?
-    /// A custom setting's profile, pretty-printed, with the values `ProfileText` reads as secrets masked (a denylist: a
-    /// secret it doesn't recognise shows).
+    /// A custom setting's profile, pretty-printed, with the values `ProfileText` reads as secrets, and the credentials
+    /// inside URLs, masked (a denylist: a secret it doesn't recognise shows).
     public let profile: String?
     /// What was masked in it, or why it isn't shown.
     public let profileNote: String?
@@ -1109,9 +1109,11 @@ package enum ContentWords {
         if let problem = configuration.profileProblems.first {
             return (nil, "The profile isn't shown: Apple sent it in a shape this version can't read (\(problem.rawValue)).")
         }
-        switch configuration.customSettings?.profileText {
+        // Read once: masking a profile costs its length, and the detail is built on the main actor.
+        let shown = configuration.customSettings?.profileText
+        switch shown {
         case .plist(let text, _, _)?:
-            return (text, configuration.customSettings?.profileText?.note ?? "No value in it looked secret, so nothing is masked.")
+            return (text, shown?.note ?? "No value in it looked secret, so nothing is masked.")
         case .signed(let bytes)?:
             return (nil, sentence(ProfileText.signed(bytes: bytes).text) + ": its content holds its secrets in the clear.")
         case .notShown(let why)?:

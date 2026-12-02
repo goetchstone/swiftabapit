@@ -356,10 +356,46 @@ org editor's save).
     Every other stem and word (`PIN`, `PUK`, `psk`, `passphrase`, `privatekey`, `bypass`, an unlock code, …) is held
     only by `ProfileTextTests` (and the CSV's stems by `ExportPolicyTests`); the contract test sees them only if they
     start to mask a key that isn't a flag.
+  - Credentials inside URLs (`ProfileURLs`; the operator, 2026-12-02, "Hide URL credentials too"): in every string the
+    walk shows, under any key and at any depth, alone or in text, each URL's user information (everything before the
+    authority's last `@`, a user with no password too) and the value of each query or fragment parameter whose name
+    marks a credential are masked with the same `********`; the scheme, host, port, path and other parameters stay, so
+    the screen still says where the profile points (`http://********@proxy.example.com:8080/proxy.pac`,
+    `https://mdm.example.com/checkin?org=7&auth=********`). A URL starts at a scheme of two or more characters whose `:`
+    has a slash or a backslash after it (`https`, `smb`, `ftp`, `ldap`, `vnc`, `afp`, any other), or at a `//` after no
+    scheme character, slash or `:`; so an email address (`it@example.com`, `mailto:it@example.com`), a drive (`C:\`) and
+    a time aren't URLs, and a string with no URL comes back byte for byte. A parameter is a credential by the key mask's own rules
+    (`token`, `access_token`, `client_secret`, `api_key`, `password`, `X-Amz-Credential`), by name alone (`auth`, `sig`,
+    `sid`, `session`), or by its ending (`key`, `sig`, `signature`, `auth`, `authorization`, `sessionid`, `sessid`,
+    `pass`, `hmac`, `otp`: Google's `key`, `subscription-key`, `enrolment_key`, `X-Amz-Signature`, `jsessionid`,
+    `userpass`, `totp`), read percent-decoded and folded; a name longer than 256 bytes is masked unread. A URL that starts
+    its string runs past blanks to its line's end (a control character: a new line, a tab), so a blank can't cut its
+    credential short and the next line is never its user; any other ends at a blank, a control character, `"`, `<`, `>`
+    or `` ` ``. The note counts a value
+    once, however many credentials it held, and a value masked whole by its key isn't counted again. Who decided: the
+    operator chose to hide URL credentials; masking a bare user, the parameter names, and leaving `code` shown were the
+    executor's; the coordinating session (2026-12-02, after review) added `pass`, `hmac` and `otp`, the name bound, and
+    the end of a line. Held by `ProfileURLTests`, with a generated grammar of 4,000 seeded URLs carrying a canary
+    (`aGeneratedURLCredentialNeverSurvives`). Linear in the string's length, a name's included, since the detail is built
+    on the main actor: `ProfileSecrets.endsIn` walks end indices instead of copying the word at each plural or trailing
+    word it strips (the review: a 20 KB name of `s` took 7 s as a parameter and 3.8 s as a key; now 12 ms and 61 ms, and
+    200 KB 0.5 s as a key), held by `aLongNameIsReadInLinearTime` (doubling to 200 KB under a bound) and
+    `maskingGrowsLinearly` (four times the input, under eight times the time). The detail reads `profileText` once.
+    Over-masked, the safe way: a parameter whose name only looks like one (`token_type`, `publickey`, `sortkey`,
+    `compass`), what is glued after a credential's value in text (`)`), and, in a string that starts with a URL with no
+    `/`, `?` or `#` after its host, text after a blank on the same line up to its last `@`, which reads as a user:
+    `https://example.com is our site, email it@example.com` shows as `https://********@example.com`, the host masked
+    and the email address's domain where the host was.
   - Not caught: a secret under a key no stem or word names that isn't a private key in a form above (a homoglyph spelling,
-  an unusual name, a number under `AuthCode`, `AuthKey` or `SetupKey`), a secret inside a string's text (a WireGuard
-  `PrivateKey =` line, an `Authorization: Basic` header written in text, a URL's `user:password@`, an OpenVPN static key, an SSH2-format
-  or unarmoured DER private key: verifier round 3 of the fixes), a key wrapped twice (base64 of base64), a secret inside
+  an unusual name, a number under `AuthCode`, `AuthKey` or `SetupKey`), a secret inside a string's text that isn't a URL's
+  credential (a WireGuard `PrivateKey =` line, an `Authorization: Basic` header written in text, an OpenVPN static key,
+  an SSH2-format or unarmoured DER private key: verifier round 3 of the fixes), a credential in a URL's host or path
+  (`https://hooks.example.com/T0/B0/token`, `;jsessionid=`), a query with no names (`?<token>`), a parameter whose name
+  marks nothing (`?code=`, `?state=`, `?p=`), a name percent-encoded twice (`pass%2577ord`), a one-letter scheme (a
+  drive), a URL with no scheme and no `//` (`user:pw@host`, `host/a.pkg?sig=…`) or a `//`
+  glued to a word, a URL percent-encoded inside another (`?next=https%3A%2F%2Fuser%3Apw%40host`), a blank inside the
+  credential of a URL that doesn't start its string, an unencoded `/`, `?` or `#` in a password (not a valid URL), a URL
+  in a dictionary's key, a key wrapped twice (base64 of base64), a secret inside
   a vendor's dictionary under a name no stem holds (`VendorConfig`, a DNS proxy's `ProviderConfiguration`, an SSO
   extension's `ExtensionData`: no schema says what they hold), and a binary plist's repeated
   keys (its dictionaries can be shared, so its table isn't the tree). Over-masked, the safe way: a policy value under
