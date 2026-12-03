@@ -23,6 +23,7 @@ mutant manifests).
   switch, every environment, argument or defaults read, and Vault's `MemoryStore` in debug code), `TreeTests`
   (every file lexes, and only Swift is compiled), `GateScriptTests` (the scripts' pipes), `ScannerTests` (the
   scanner's own tests).
+  `GoldenTests` holds every parity golden to the pin and to a test that reads it, or to the phase that will.
 - `scripts/check_app.sh` — the Release gate; CI runs it on the Release build and again after an incremental
   `DEPLOYMENT_POSTPROCESSING=YES` build (an archive's strip), which costs seconds.
 - `scripts/check_app_selftest.sh` — the gate's test of its Info.plist and bundle-folder checks: copies of a Release app,
