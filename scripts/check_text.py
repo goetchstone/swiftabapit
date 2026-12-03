@@ -36,6 +36,14 @@ def invisible(char: str) -> bool:
             or any(low <= point <= high for low, high in IGNORABLE))
 
 
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+def is_png(path: str) -> bool:
+    with open(path, "rb") as handle:
+        return handle.read(8) == PNG_SIGNATURE
+
+
 def main() -> int:
     paths = subprocess.run(["git", "ls-files", "-z"], capture_output=True, check=True).stdout.split(b"\0")
     found = 0
@@ -46,8 +54,16 @@ def main() -> int:
         try:
             with open(path, encoding="utf-8") as handle:
                 text = handle.read()
-        except (UnicodeDecodeError, IsADirectoryError, FileNotFoundError):
-            continue  # binary, a submodule, or deleted in the working tree
+        except (IsADirectoryError, FileNotFoundError):
+            continue  # a submodule, or deleted in the working tree
+        except UnicodeDecodeError:
+            # A stray byte must not take a file out of the check. A PNG is binary by content and name together, so
+            # a script can't hide behind either one alone; any other binary file is a reviewed entry in EXEMPT.
+            if path.lower().endswith(".png") and is_png(path):
+                continue
+            print(f"{path}: not valid UTF-8, so this check can't read it")
+            found += 1
+            continue
         for number, line in enumerate(text.split("\n"), 1):
             hits = sorted({f"U+{ord(c):04X}" for c in line if invisible(c)})
             if hits:
