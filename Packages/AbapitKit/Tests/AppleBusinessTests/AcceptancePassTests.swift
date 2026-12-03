@@ -27,7 +27,7 @@ struct AcceptancePassTests {
         harness.stub.add(devices: [Resource(type: "orgDevices", id: "TESTNEW00001", attributes: [
             "serialNumber": .string("TESTNEW00001"), "productFamily": .string("Glasses"), "brandNewField": .string("secret-ish")])])
         harness.stub.add(services: [Harness.service("SVC1", name: "Mosyle"), Resource(type: "mdmServers", id: "SVC2", attributes: [
-            "serverName": .string("Jamf"), "serverType": .string("FUTURE_MDM"), "status": .string("ACTIVE"), "futureServiceField": .string("secret-ish")])])
+            "serverName": .string("Jamf"), "serverType": .string("FUTURE_MDM"), "status": .string("ACTIVE")])])
         harness.stub.assign("TESTD0000000", to: "SVC1")
         harness.stub.assign("TESTD0000001", to: "SVC2")
         harness.stub.assign("TESTD0000002", to: "SVC2")

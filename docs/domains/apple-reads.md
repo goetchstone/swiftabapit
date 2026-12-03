@@ -96,9 +96,12 @@ org editor's save).
   list asks for every attribute. The services list asks for sparse fields, and reads Apple's default fields when Apple
   refuses that list (below, "Answered live 2026-11-19").
 - **The stub applies `fields[<type>]` to what it builds** (`AppleStub.sparse`): the type's resources keep only the
-  attributes named, in `data` and `included`; relationships stay. The contract says only "The fields to return"
-  (business-2.8.json, `mdmServers` list and single read). Assumed, check live: that Apple honours the list on a read it
-  accepts (it refused the list live), and what it does to a relationship named in it (`devices`).
+  attributes named, in `data` and `included`; relationships stay. The contract says only, for the single read
+  `mdmServers/{id}`, "The fields to return for the resource." (business-2.8.json:3926) and, for the list `mdmServers`,
+  "The fields to return for included related types." (business-2.8.json:3643). The list's wording is the same on 24 `fields[...]`
+  parameters of Business GET endpoints, 22 of them on endpoints with no `include` parameter, so it reads as generated text.
+  Assumed, check live: that `fields` applies to the list's primary `data`, not only to `included`; that Apple honours the
+  list on a read it accepts (it refused the list live); and what it does to a relationship named in it (`devices`).
 - **Apple's device examples said `purchaseSourceUid` where its field list says `purchaseSourceId`** until 2.7 fixed
   them. The view always read the documented name; `ModelContractTests.knownUnread` is empty now, so a gap that comes back
   fails the example test until it is listed with its reason.
