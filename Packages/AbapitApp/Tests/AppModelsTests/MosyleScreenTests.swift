@@ -285,7 +285,9 @@ struct MosyleScreenTests {
         // Mosyle's numbers as strings (defect 19), shown as numbers; anything else as sent.
         var numbers = Self.device("MAC2")
         (numbers["total_disk"], numbers["available_disk"], numbers["battery"]) = (.string("256.0000000000"), .string("79.26"), .string("0.81"))
-        world.mosyleStub.add(devices: [numbers], os: "mac")
+        var tie = Self.device("MAC3")
+        tie["available_disk"] = .string("79.25")
+        world.mosyleStub.add(devices: [numbers, tie], os: "mac")
         world.mosyle.load(force: true)
         await eventually("again") { Self.loaded(world.mosyle.devices.state) }
         world.mosyle.selectedDevice = "MAC2"
@@ -293,6 +295,10 @@ struct MosyleScreenTests {
         #expect(shown.contains(PeopleModel.Field("Disk, GB", "256")) && shown.contains(PeopleModel.Field("Free, GB", "79.3")), "\(shown.filter { $0.label.contains("GB") })")
         #expect(shown.contains(PeopleModel.Field("Battery", "81%")))
         #expect(world.mosyle.csv(.devices).contains("256.0000000000"), "the CSV keeps Mosyle's text")
+        // A tie rounds to the even tenth (Foundation's default rule): 79.25 shows as 79.2, not 79.3.
+        world.mosyle.selectedDevice = "MAC3"
+        let tied = MosyleModel.fields(of: try #require(world.mosyle.device))
+        #expect(tied.contains(PeopleModel.Field("Free, GB", "79.2")), "\(tied.filter { $0.label.contains("GB") })")
         world.mosyle.selectedDevice = "GONE"
         #expect(world.mosyle.selectionNote == "This device isn't in the list Mosyle sent.")
     }
