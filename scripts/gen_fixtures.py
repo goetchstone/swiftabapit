@@ -22,6 +22,10 @@ Corrections recorded here (the others in §2.3 are client behaviour, covered by 
     mixed offsets and fractional seconds); equal instants keep their input order, and an event with no date it
     can read goes last, in input order; an event whose attributes aren't an object, or whose type isn't a
     string, is no row (abapit raised on both and lost the list);
+  - mosyle_os_breakdown, device_timeline, mosyle_stale_devices: a version or a date that isn't a string is read by
+    its text (`str` of the value). abapit's Counter keys `26` and `26.0` as one version and `"26"` as another; its
+    timeline sort raises when a number meets a string; its `parse_iso` raises on a check-in that isn't a string, where
+    the corrected report counts the device as never checked in and keeps the value as it came;
   - diff_snapshots, two decisions of the operator's (2026-11-20; asked whether swiftabapit should report
     true <-> 1 as a change: "Report it (Recommended)"; asked what counts as a changed item: "Only real changes
     (Recommended)"): a boolean is not a number (Python's `True == 1` hid a flag that became a count; 1 and 1.0
@@ -420,6 +424,47 @@ def named(result: dict) -> dict:
     return out
 
 
+def as_text(attributes: dict | None, keys: tuple) -> dict | None:
+    """A copy of `attributes` with each truthy value under `keys` that isn't a string as `str(value)`."""
+    if not isinstance(attributes, dict):
+        return attributes
+    out = copy.deepcopy(attributes)
+    for key in keys:
+        if out.get(key) and not isinstance(out[key], str):
+            out[key] = str(out[key])
+    return out
+
+
+def with_text(items: list[dict] | None, keys: tuple) -> list[dict] | None:
+    """Devices or audit events with `as_text` over each one's attributes."""
+    if items is None:
+        return None
+    return [{**item, "attributes": as_text(item.get("attributes"), keys)} if "attributes" in item else item for item in items]
+
+
+TIMELINE_ABM_DATES = ("orderDateTime", "addedToOrgDateTime")
+TIMELINE_MOSYLE_DATES = ("enrolledAt", "lastMdmCheckIn", "lastPush", "lastCheckIn")
+
+
+def corrected_stale(reports, devices: list[dict], days: int) -> dict:
+    """mosyle_stale_devices where a check-in that isn't a string is no date: the device never checked in, and its row keeps
+    the value as it came. abapit's `parse_iso` raised on it (`.replace` on a number) and lost the report."""
+    blank = copy.deepcopy(devices)
+    raw = {}
+    for index, device in enumerate(blank):
+        attributes = device.get("attributes", {})
+        value = attributes.get("lastCheckIn")
+        if value and not isinstance(value, str):
+            raw[index] = value
+            attributes["lastCheckIn"] = f"not a date {index}"
+    result = reports.mosyle_stale_devices(blank, days, now=FIXED_NOW)
+    for row in result["rows"]:
+        for index, value in raw.items():
+            if row["lastCheckIn"] == f"not a date {index}":
+                row["lastCheckIn"] = value
+    return result
+
+
 AUDIT_FLOOR = datetime.min.replace(tzinfo=timezone.utc)
 MISSING = object()
 
@@ -721,11 +766,32 @@ def gen_reports(m: dict) -> None:
     for abm, mosyle, events in mosyle_edges()["timeline"]:
         add("device_timeline", {"abm_attrs": abm, "mosyle_attrs": mosyle, "audit_events": events},
             lambda: reports.device_timeline(abm, mosyle, events))
+    # A listed deviation, hand-written and drawing nothing : dates that aren't strings. abapit sorts the
+    # dates as they came and raises when a number meets a string; the corrected timeline reads each by its text.
+    abm = {"orderDateTime": "2026-01-01", "addedToOrgDateTime": 20260102}
+    mosyle = {"enrolledAt": "2026-01-03", "lastPush": 1700000000, "lastCheckIn": 0, "lastMdmCheckIn": 2026.5}
+    events = [{"type": "auditEvents", "id": "evt-number", "attributes": {"type": "DEVICE_ADDED_TO_ORG", "eventDateTime": 1700000001}}]
+    add("device_timeline", {"abm_attrs": abm, "mosyle_attrs": mosyle, "audit_events": events},
+        lambda: reports.device_timeline(abm, mosyle, events))
+    corrected = outcome(lambda: reports.device_timeline(as_text(abm, TIMELINE_ABM_DATES), as_text(mosyle, TIMELINE_MOSYLE_DATES),
+                                                        with_text(events, ("eventDateTime",))))
+    if "error" not in cases[-1]["expected"] or "ok" not in corrected:
+        raise SystemExit(f"the device_timeline deviation case moved: {cases[-1]['expected']} / {corrected}")
+    cases[-1]["abapit"], cases[-1]["expected"] = cases[-1]["expected"], corrected
     for _ in range(15):
         devices = [mosyle_like(rng) for _ in range(rng.randint(0, 30))]
         add("mosyle_os_breakdown", {"devices": devices}, lambda: reports.mosyle_os_breakdown(devices))
     for devices in mosyle_edges()["posture"]:
         add("mosyle_os_breakdown", {"devices": devices}, lambda: reports.mosyle_os_breakdown(devices))
+    # A listed deviation, hand-written and drawing nothing : versions sent as numbers. abapit's Counter
+    # keys by value (`26` and `26.0` one row, `"26"` and `"26.0"` two more); the corrected report counts the name shown.
+    devices = [{"type": "orgDevices", "id": f"NUM{index}", "attributes": {"osVersion": version}}
+               for index, version in enumerate([26, 26.0, "26", "26.0", 0, None])]
+    add("mosyle_os_breakdown", {"devices": devices}, lambda: reports.mosyle_os_breakdown(devices))
+    corrected = outcome(lambda: reports.mosyle_os_breakdown(with_text(devices, ("osVersion",))))
+    if "ok" not in cases[-1]["expected"] or "ok" not in corrected or cases[-1]["expected"] == corrected:
+        raise SystemExit(f"the mosyle_os_breakdown deviation case moved: {cases[-1]['expected']} / {corrected}")
+    cases[-1]["abapit"], cases[-1]["expected"] = cases[-1]["expected"], corrected
     for _ in range(15):
         devices = [mosyle_like(rng) for _ in range(rng.randint(0, 25))]
         days = rng.choice([0, 7, 30, 90])
@@ -734,6 +800,18 @@ def gen_reports(m: dict) -> None:
     for devices, days in mosyle_edges()["stale"]:
         add("mosyle_stale_devices", {"devices": devices, "days": days},
             lambda: reports.mosyle_stale_devices(devices, days, now=FIXED_NOW))
+    # A listed deviation, hand-written and drawing nothing : a check-in that isn't a string. abapit's
+    # `parse_iso` raises on it; the corrected report counts the device as never checked in and keeps the value as it came.
+    devices = [{"type": "orgDevices", "id": "NUMBER", "attributes": {"lastCheckIn": 1700000000}},
+               {"type": "orgDevices", "id": "LIST", "attributes": {"lastCheckIn": ["2026-01-01"]}},
+               {"type": "orgDevices", "id": "OLD", "attributes": {"lastCheckIn": "2026-01-01T00:00:00Z"}},
+               {"type": "orgDevices", "id": "NEW", "attributes": {"lastCheckIn": "2026-10-16T00:00:00Z"}}]
+    add("mosyle_stale_devices", {"devices": devices, "days": 30},
+        lambda: reports.mosyle_stale_devices(devices, 30, now=FIXED_NOW))
+    corrected = outcome(lambda: corrected_stale(reports, devices, 30))
+    if "error" not in cases[-1]["expected"] or "ok" not in corrected:
+        raise SystemExit(f"the mosyle_stale_devices deviation case moved: {cases[-1]['expected']} / {corrected}")
+    cases[-1]["abapit"], cases[-1]["expected"] = cases[-1]["expected"], corrected
     for value in ["2024-03-01T10:00:00Z", "2024-03-01T10:00:00.123Z", "2024-03-01T10:00:00+00:00",
                   "2024-03-01T10:00:00.123456+02:00", "2024-03-01", "2024-03-01T10:00", "2024-03-01 10:00:00",
                   "20240301", "2024-03-01T10:00:00", "2024-13-01", "", None, "not a date", "2024-03-01T10:00:00ZZ",

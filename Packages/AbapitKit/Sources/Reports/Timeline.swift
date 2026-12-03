@@ -17,7 +17,7 @@ public enum MergedTimeline {
 
     /// The device's Apple attributes, its Apple audit events and its Mosyle attributes, each optional; an item only for a
     /// date that is truthy. A date that isn't a string is its Python `str()` (abapit sorted it as it came, and raised when
-    /// it met a string: a recorded deviation, no golden holds one).
+    /// it met a string: a listed deviation, the golden's last `device_timeline` case).
     public static func items(apple: JSONObject?, mosyle: JSONObject?, audit: [Resource]?) -> [Item] {
         var items: [Item] = []
         func add(_ when: JSONValue?, _ kind: String, _ label: String, _ source: String) {

@@ -25,7 +25,10 @@ collectors follow Phase 3's store (`docs/domains/logs-stream.md`).
   (plan §3.10; `MosyleContractTests` holds it to `MosyleRead.allowed`).
 - `Sources/Reports/{Reconcile,MosylePosture,Timeline,ExportMosyle}.swift`: abapit's `reconcile_enrollments`,
   `mosyle_os_breakdown`, `mosyle_stale_devices` and `device_timeline` (`MergedTimeline`), held to the reports golden; the
-  Mosyle and reconciliation CSV columns.
+  Mosyle and reconciliation CSV columns. One listed deviation each for the last three (the golden's `abapit` field,
+  failure-log 2026-12-03): a version or a date that isn't a string is read by its text, where abapit's Counter keyed
+  `26` and `26.0` as one version, its timeline sort raised, and its `parse_iso` raised on such a check-in (here the
+  device never checked in, and the value is kept as it came).
 - `Packages/AbapitApp/Sources/AppModels/{MosyleModel,ReconciliationModel}.swift`, `DeviceDetailModel.mosyleSide`,
   `OrgsModel` (`mosyleOrg`, `mosyleUnavailable`, `mosyleClient`); `App/Screens/{MosyleView,ReconciliationView}.swift`;
   `TestSupport/DemoMosyle.swift`.

@@ -20,7 +20,8 @@ public struct OSBreakdown: Sendable {
 
     public init(_ devices: [Resource]) {
         // `attrs.get("osVersion") or "Unknown"`, by the name shown: as `DeviceStats`, a version sent as a number is its text
-        // (Python's Counter would key `26` and `26.0` as one, and `"26"` apart; a recorded deviation, no golden holds one).
+        // (Python's Counter would key `26` and `26.0` as one, and `"26"` apart: a listed deviation, the golden's last
+        // `mosyle_os_breakdown` case).
         var counter = Counter()
         for device in devices { counter.add(DeviceStats.orUnknown(device.attributes["osVersion"])) }
         let tallies = counter.mostCommon()
@@ -65,7 +66,8 @@ public struct StaleDevices: Sendable {
         var rows: [Row] = [], never = 0
         for device in devices {
             let a = device.attributes
-            // abapit's `parse_iso`, which a check-in that isn't a string would have crashed: here it never checked in.
+            // abapit's `parse_iso`, which a check-in that isn't a string would have crashed: here it never checked in (a
+            // listed deviation, the golden's last `mosyle_stale_devices` case).
             let checkIn = ISODate.parse(a["lastCheckIn"]?.string)
             let stale = checkIn.map { Self.wholeDays(from: $0, to: now) }
             if stale == nil { never += 1 }
