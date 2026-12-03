@@ -61,6 +61,12 @@ struct AppleClientTests {
         await #expect(throws: AppleAPIError.rateLimited) { _ = try await harness.client.device("TESTD0000000") }
     }
 
+    /// The bounds' own numbers (invariant 7; a review).
+    @Test func thePageBoundsAreTheNumbersWritten() {
+        #expect(AppleClient.defaultPageCap == 200)
+        #expect(AppleRead.pageLimit == 1000)
+    }
+
     @Test func pagesFollowNextLinksAndTheCapIsShown() async throws {
         let harness = try await Harness(devices: 2_500)
         var pages: [Page<OrgDevice>] = []
