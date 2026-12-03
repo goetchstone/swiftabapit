@@ -1351,7 +1351,6 @@ The profile mask on the Content inspector is a denylist, now said so in its comm
 - abapit's own `history.sqlite` imports and the Changes screen shows the same diff abapit shows for
   the same pair;
 - reports match the goldens;
-- `GoldenTests` no longer lists `item_label` as awaiting: this phase's parity test reads it;
 - a scheduled run completes with **no Touch ID prompt**, using only the read-only key;
 - the review agent has read the unattended-key path.
 

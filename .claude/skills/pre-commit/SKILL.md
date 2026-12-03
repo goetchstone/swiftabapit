@@ -36,7 +36,7 @@ Act on the items your diff touches.
    A PR that changes `Tests/Fixtures/parity/` or `scripts/gen_fixtures.py` shows in its body the goldens
    regenerated from abapit at the pin with nothing moved: `../abapit/.venv/bin/python -I -B
    scripts/gen_fixtures.py --abapit ../abapit`, then `git status --short Tests/Fixtures/parity` printing
-   nothing. The reviewer repeats it. CI has no abapit checkout, so a golden edited by hand under its
+   nothing, run from the main checkout (where `../abapit` resolves), not from a worktree. The reviewer repeats it. CI has no abapit checkout, so a golden edited by hand under its
    header passes there; `GoldenTests` holds only the header, the pin and each golden's reader.
 
 ## If your diff touches secrets, writes, models, Siri or anything streamed

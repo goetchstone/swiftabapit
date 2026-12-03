@@ -32,11 +32,12 @@ here and are already wired into the skills.
   and three of `reports.json`'s eleven functions (`coverage_report`, `fleet_age_report`, `item_label`), read by no
   test. Their phases (3, 4 and 5) weren't built, and only the plan's words ("golden parity") tied a phase to its
   golden. Since then tests have started to read `diff`, `coverage_report` and `fleet_age_report`; `assign_plan`,
-  `blueprint_relationship` and `item_label` still await their phases. No test read a golden's `abapit` pin, and CI has no abapit checkout, so a golden edited by hand under
+  `blueprint_relationship` still await their phases, and `ItemLabelParityTests` now reads `item_label`
+  ([PR #80](https://github.com/goetchstone/swiftabapit/pull/80)). No test read a golden's `abapit` pin, and CI has no abapit checkout, so a golden edited by hand under
   its header would pass. Regenerated that day from abapit at the pin, every file came out byte for byte: none
   had been edited.
-- **Invariant in force:** #6 (parity is a test). Its home names `ParityTests`; no suite has that name (five do
-  the work).
+- **Invariant in force:** #6 (parity is a test). Its home names `ParityTests`; no suite has that name (the parity
+  suites are named for what they port).
 - **Why it didn't hold:** not covered. The invariant holds a ported behaviour to its golden. Nothing held a
   golden to a test, or to the generator.
 - **Would a rule have caught it?** only if enforced differently: a tripwire that lists every golden with its
