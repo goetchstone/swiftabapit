@@ -46,6 +46,21 @@ struct ServiceFieldRefusalTests {
         return pages
     }
 
+    /// The list asks for every attribute the model reads but `deviceCount` (which Apple refused live, and the app counts
+    /// from the relationship instead). The stub holds a service with every attribute of `MDMService.fields` and answers a
+    /// fields list as Apple's contract describes (only the attributes named), so a name missing from the list is missing
+    /// from what the read returns. Derived from the model, not a second literal list.
+    @Test func everyFieldsListCoversWhatItsModelReads() async throws {
+        let harness = try await Harness()
+        let full = Dictionary(uniqueKeysWithValues: MDMService.fields.map { ($0, JSONValue.string("x")) })
+        var attributes = JSONObject()
+        for name in MDMService.fields { attributes[name] = full[name] }
+        harness.stub.add(services: [Resource(type: "mdmServers", id: "SVC1", attributes: attributes)])
+        let pages = try await Self.read(harness.client)
+        let got = Set(pages.flatMap(\.items).flatMap { $0.resource.attributes.keys })
+        #expect(got == Set(MDMService.fields).subtracting(["deviceCount"]), "\(Set(MDMService.fields).subtracting(got).sorted())")
+    }
+
     /// The first read asks for the nine fields Apple accepts and none for `deviceCount`, which Apple's live server refused on
     /// 2026-11-20: one request, no note, nothing absent, no refusal remembered. Undone (`deviceCount` back in
     /// `AppleRead.serviceFields`), the stub refuses it and the read takes two requests and says so.

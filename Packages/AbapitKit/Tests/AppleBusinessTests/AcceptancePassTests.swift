@@ -44,7 +44,7 @@ struct AcceptancePassTests {
         let report = await harness.client.acceptancePass(sample: 5)
         #expect(report.text == """
             orgDevices: ok, 5 items · unknown keys brandNewField · unknown values productFamily=Glasses
-            mdmServers: ok, 2 items · unknown keys futureServiceField · unknown values serverType=FUTURE_MDM
+            mdmServers: ok, 2 items · unknown values serverType=FUTURE_MDM
             mdmServers/{id}/relationships/devices: ok, 3 items
             orgDevices/{id}: ok, 5 items · unknown keys brandNewField
             orgDevices/{id}/appleCareCoverage: ok, 2 items · unknown keys futureField · unknown values status=PAUSED
@@ -481,6 +481,20 @@ struct AcceptancePassTests {
                 "\(cut.text)")
         #expect(cut.text.contains("\norgDevices/{id}/appleCareCoverage: truncated, 0 items · 1 of 1 devices' coverage stopped at the page cap\n"),
                 "\(cut.text)")
+    }
+
+    /// A service attribute Apple sends that this version doesn't read is reported as an unknown key. A read that names its
+    /// fields gets only those from the stub, so the body here is queued (sent as given, as a response Apple sent beyond the
+    /// list asked for would be). Without the unknown-key report on the services line (`found.keys = ...` in
+    /// `AcceptancePass`) this fails.
+    @Test func aServiceAttributeSentUnaskedIsStillReported() async throws {
+        let harness = try await Harness()
+        harness.stub.queue(200, for: "/v1/mdmServers?", body: #"""
+            {"data":[{"type":"mdmServers","id":"SVC1","attributes":{"serverName":"Jamf","serverType":"MDM","status":"ACTIVE","futureServiceField":"secret-ish"}}],"links":{}}
+            """#)
+        let report = await harness.client.acceptancePass()
+        let services = try #require(report.lines.first { $0.resource == "mdmServers" })
+        #expect(services.unknownKeys == ["futureServiceField"], "\(services.unknownKeys)")
     }
 
     /// Invariant 8 for the service list itself and for what depends on it: a service list the page cap cut is
