@@ -52,7 +52,7 @@ NOT_UTF8 = [
     ("a script that starts with the PNG signature, then holds an override character", "a.sh", PNG + chr(0x202E).encode() + b"\n"),
 ]
 # The tracked-secret grep in ci.yml: names it must match and names it must let through.
-SECRET_NAMES = [
+REFUSED_FILE_NAMES = [
     "key.pem", "KEY.PEM", "AuthKey_X.p8", "dev.P12", "server.key", "cert.pfx", ".env", "a/b/.env", "id_ed25519",
     "x.mobileprovision", ".env.local", "a/.env.production", ".envrc", "Dir/.ENVRC", "caf\u00e9.key", 'a"b.pem', "tab\tx.p8",
     "a/config.json", "tokens.json", "history.sqlite", "Config/Local.xcconfig", ".claude/private-terms",
@@ -150,20 +150,20 @@ def main() -> int:
         # NUL-terminated, the way the step reads `git ls-files -z`.
         return subprocess.run(["grep", flags, pattern], input=name.encode() + b"\0", capture_output=True).returncode == 0
 
-    for name in SECRET_NAMES:
+    for name in REFUSED_FILE_NAMES:
         if not matches(name):
-            missed.append(f"secret name {name}")
+            missed.append(f"refused file name {name}")
             print(f"NOT REFUSED AS EXPECTED: the tracked-secret grep lets {name} through", file=sys.stderr)
     for name in PLAIN_NAMES:
         if matches(name):
             missed.append(f"plain name {name}")
             print(f"NOT REFUSED AS EXPECTED: the tracked-secret grep refuses {name}, an ordinary file", file=sys.stderr)
-    total = len(REFUSED) + 1 + len(NOT_UTF8) + 3 + len(SECRET_NAMES) + len(PLAIN_NAMES) + 5
+    total = len(REFUSED) + 1 + len(NOT_UTF8) + 3 + len(REFUSED_FILE_NAMES) + len(PLAIN_NAMES) + 5
     if missed:
         print(f"check_text_selftest: {len(missed)} of {total} cases were not refused as expected", file=sys.stderr)
         return 1
     print(f"check_text_selftest: ok ({total} cases: files refused naming their line and character, files that aren't UTF-8, "
-          "secret names the workflow's grep must match and ordinary names it must let through)")
+          "file names the workflow's grep must match and ordinary names it must let through)")
     return 0
 
 
