@@ -12,7 +12,8 @@
 - **Why not caught:** nobody ran the claim. `aSupersededReadWritesNothing` served both reads the same rows, so it could
   not tell which read wrote. The survivors were recorded in the PR description only, not in the runbook.
 - **Fix:** tests only, no change to the app's code. `MosyleStub.holdNext` holds the next read and lets later ones
-  through; four tests in `MosyleReviewTests` let the newer read land, release the older one and expect nothing to change.
-  They kill the four mutants and the check after the page loop.
+  through; four tests in `MosyleReviewTests` let the newer read land, release the older one and expect nothing to change (for
+  the check after the page loop, the older read ends first and the test expects the list not to read as loaded). Each
+  kills its mutant: the four named above and the one that removes the check after the page loop.
 - **Prevention:** `docs/domains/mosyle.md` lists the checks still not driven. RULE-FEEDBACK 2026-12-03 asks that a
   survivor kept "by design" name the test or script behind its reason. Nothing enforces that yet.

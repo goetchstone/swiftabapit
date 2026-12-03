@@ -42,7 +42,7 @@ struct MosyleReviewTests {
         #expect(world.mosyle.adminLog.rows.isEmpty && world.mosyle.adminLog.partialCount == nil)
     }
 
-    /// Mutants 1 and 2 (the cancel in `start`, the check in `finish`): a range's read that a newer range superseded answers after the newer
+    /// The cancel in `start` and the check in `finish`: a range's read that a newer range superseded answers after the newer
     /// one has landed, and writes nothing. Without the cancel in `start`, or the check in `finish`, its rows replace the
     /// newer range's.
     @Test func aSupersededRangeThatAnswersLastWritesNothing() async throws {
@@ -60,25 +60,28 @@ struct MosyleReviewTests {
         world.mosyleStub.release()
         await eventually("the 30-day read returned") { world.mosyle.readsFinished > finished }
         #expect(world.mosyle.adminLog.rows.map(\.title) == ["Today"], "the superseded 30-day read wrote its rows")
+        #expect(world.mosyle.adminLog.total == 1, "the superseded read's count replaced the newer one's")
+        #expect(Self.loaded(world.mosyle.adminLog.state))
+        #expect(world.mosyle.adminLog.partialCount == nil)
         #expect(world.mosyleStub.requests.filter { $0.contains("/v1/adminlogs") }.count == 2)
     }
 
-    /// The same for the devices (mutant 3): a Refresh's read lands, then the read it superseded answers with a device more.
-    @Test func aSupersededDeviceReadThatAnswersLastWritesNothing() async throws {
+    /// The check after the device page loop: a Refresh cancels the first read, whose stream then ends without an error, so
+    /// the read goes on to set the columns and `.loaded`. Both reads are held; the Refresh's read is still out when the
+    /// first one's tail runs (released here), and without the check it would show the list as loaded with no rows read.
+    @Test func aDeviceReadCutShortByARefreshNeverMarksTheListLoaded() async throws {
         let world = try await World.make(mosyle: true)
         world.mosyleStub.add(devices: [MosyleScreenTests.device("MAC1")], os: "mac")
-        world.mosyleStub.holdNext(1, to: "/v1/devices")
+        func asked() -> Int { world.mosyleStub.requests.filter { $0.contains("/v1/devices") }.count }
+        world.mosyleStub.holdNext(2, to: "/v1/devices")
         world.mosyle.load()
-        await eventually("held") { world.mosyleStub.requests.contains { $0.contains("/v1/devices") } }
+        await eventually("the first read held") { asked() == 1 }
         world.mosyle.load(force: true)
-        await eventually("the Refresh") { Self.loaded(world.mosyle.devices.state) }
-        #expect(world.mosyle.devices.rows.map(\.serial) == ["MAC1"])
-        world.mosyleStub.add(devices: [MosyleScreenTests.device("MAC2")], os: "mac")
-        world.mosyleStub.add(devices: [MosyleScreenTests.device("PHONE1", os: "ios")], os: "ios")
+        await eventually("the Refresh held, the first read ended") { asked() == 2 && world.mosyle.readsFinished >= 1 }
+        #expect(world.mosyle.devices.state == .loading(count: 0), "the cut-short read marked the list \(world.mosyle.devices.state)")
         world.mosyleStub.release()
-        await eventually("the first read returned") { world.mosyle.readsFinished >= 2 }
-        #expect(world.mosyle.devices.rows.map(\.serial) == ["MAC1"], "the superseded read wrote its page")
-        #expect(Self.loaded(world.mosyle.devices.state))
+        await eventually("the Refresh returned") { Self.loaded(world.mosyle.devices.state) }
+        #expect(world.mosyle.devices.rows.map(\.serial) == ["MAC1"])
     }
 
     /// Keeps the main actor (no `await`) until `done()` or ten seconds pass: whatever is waiting to run on it keeps waiting.
@@ -87,7 +90,7 @@ struct MosyleReviewTests {
         while !done(), ContinuousClock.now < end { Thread.sleep(forTimeInterval: 0.001) }
     }
 
-    /// Mutant 3 again, the window the test above can't reach: a page that arrived while the main actor was busy and is handled only
+    /// The check in the device page loop, in the window the test above can't reach: a page that arrived while the main actor was busy and is handled only
     /// after a Refresh began. The main actor is held here on purpose until the first read has asked for everything, so
     /// its page is waiting when the Refresh resets the lists; without the check in the page loop that row lands in the new
     /// read's list, and the device shows twice.
@@ -109,7 +112,7 @@ struct MosyleReviewTests {
         #expect(world.mosyle.devices.rows.map(\.serial) == ["MAC1"], "the superseded read's page landed in the new list")
     }
 
-    /// And for a group's members (mutant 4): the group chosen second lands, then the first group's members answer.
+    /// And for a group's members (the check before the panel is set): the group chosen second lands, then the first group's members answer.
     @Test func aGroupNoLongerChosenNeverShowsItsMembers() async throws {
         let world = try await World.make(mosyle: true)
         world.mosyleStub.add(devices: [MosyleScreenTests.device("MAC1"), MosyleScreenTests.device("MAC2")], os: "mac")
@@ -125,7 +128,9 @@ struct MosyleReviewTests {
         world.mosyle.selectedGroup = "G1"
         await eventually("G1 held") { world.mosyleStub.requests.count > asked }
         world.mosyle.selectedGroup = "G2"
-        await eventually("G2") { world.mosyle.members.readsFinished >= 1 }
+        await eventually("G2's members") {
+            if case .loaded = world.mosyle.members.panel { world.mosyle.members.group == "G2" } else { false }
+        }
         #expect(world.mosyle.memberRows.map(\.udid) == ["UDID-MAC2"])
         world.mosyleStub.release()
         await eventually("G1 returned") { world.mosyle.members.readsFinished >= 2 }

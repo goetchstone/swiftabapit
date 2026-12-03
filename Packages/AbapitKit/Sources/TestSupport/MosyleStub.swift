@@ -194,9 +194,9 @@ public final class MosyleStub: Transport, Sendable {
     public func holdRequests(to path: String, fromPage: Int, skipping: Int = 0) { state.withLock { ($0.hold, $0.holdLimit) = ((path, fromPage, skipping), nil) } }
     /// As `holdRequests`, for the next `count` requests to `path` only: a request after them is answered at once. A test
     /// holds one read, lets the read that superseded it finish, then releases the first, so the superseded read answers
-    /// last.
+    /// last. It also clears an earlier `release()`, so a test can hold again after releasing.
     public func holdNext(_ count: Int, to path: String) {
-        state.withLock { ($0.hold, $0.holdLimit) = ((path, 1, 0), $0.waiters + count) }
+        state.withLock { ($0.hold, $0.holdLimit, $0.released) = ((path, 1, 0), $0.waiters + count, false) }
     }
     public func release() {
         let waiting = state.withLock { state in
