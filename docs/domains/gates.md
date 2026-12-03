@@ -36,7 +36,8 @@ mutant manifests).
 - `scripts/check_graph.py`, `scripts/check_text.py` — the manifest SwiftPM evaluates; invisible characters.
 - `scripts/check_graph_selftest.py`, `scripts/check_text_selftest.py` — those two checks' standing mutants:
   15 changed manifests, one for each refusal the graph check can print (`scripts/test.sh`), and 14 files in
-  temporary repositories, one for each clause of `invisible` (CI's hygiene job). Each must be refused for its
+  temporary repositories, one for each clause of `invisible` (CI's hygiene job). The text check's file also holds
+  the not-UTF-8 and PNG cases and the names the tracked-secret grep in `ci.yml` must match (`CI_YML=<copy>` to weaken it). Each must be refused for its
   own reason. A new refusal in either check gets its mutant there in the same PR. To see one fail, point it
   at a scratch copy of the check with a rule removed (`CHECK_GRAPH=<copy>`, `CHECK_TEXT=<copy>`).
 
@@ -114,6 +115,8 @@ mutant manifests).
   the tokenizing import scan.
 - failure-log 2026-10-16, "the gate looked for what it could not see" (Phase 1b review H3, M1 and LOW, and a
   pipe that hid every `nm` hit): this runbook's gotchas.
+- failure-log 2026-12-03, "the text check skipped what it could not read": a file that isn't UTF-8 now fails
+  `check_text.py` (a real PNG, by name and signature together, is the one skip), and CI's tracked-secret grep and `.gitignore` name the same wider set of key and secret files.
 - failure-log 2026-12-03, "a commit said each fix had a test": `ViewWiringTests`, the
   pins for fixes that live in a view's wiring.
 

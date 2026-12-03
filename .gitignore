@@ -16,6 +16,20 @@ config.json
 tokens.json
 history.sqlite
 *.local
+# The names CI's tracked-secret grep refuses (it ignores case; git needs each letter spelled both ways).
+*.[pP][eE][mM]
+*.[pP]8
+*.[pP]12
+*.[pP][fF][xX]
+*.[kK][eE][yY]
+*.[mM][oO][bB][iI][lL][eE][pP][rR][oO][vV][iI][sS][iI][oO][nN]
+*.[kK][eE][yY][cC][hH][aA][iI][nN]
+*.[eE][nN][vV]
+[eE][nN][vV]
+id_rsa
+id_ed25519
+id_ecdsa
+private-terms
 
 # Local agent tooling: settings, hooks and the private-terms list stay local; shared skills and agents
 # are tracked (docs/FRAMEWORK.md §2).

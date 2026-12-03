@@ -24,7 +24,7 @@ jobs:
           persist-credentials: false
       - name: No key, secret or local-only file is tracked
         run: |
-          if git ls-files | grep -E '(\.(pem|p8|p12)|(^|/)(config\.json|tokens\.json|history\.sqlite|Local\.xcconfig|private-terms))$'; then
+          if git ls-files | grep -iE '(\.(pem|p8|p12|pfx|key|mobileprovision|keychain|env)|(^|/)(config\.json|tokens\.json|history\.sqlite|Local\.xcconfig|private-terms|id_(rsa|ed25519|ecdsa)))$'; then
             echo "::error::a key, a secret store or a local-only file is tracked"
             exit 1
           fi
@@ -34,7 +34,7 @@ jobs:
           for script in scripts/*.sh; do bash -n "$script"; done
       - name: No invisible or bidirectional characters in source
         run: python3 -I scripts/check_text.py
-      - name: The text check refuses what it must (14 files, each in a temporary repository)
+      - name: The text check and the secret-name grep refuse what they must (41 cases)
         run: python3 -I scripts/check_text_selftest.py
 
   macos:
