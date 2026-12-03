@@ -54,9 +54,10 @@ NOT_UTF8 = [
 # The tracked-secret grep in ci.yml: names it must match and names it must let through.
 SECRET_NAMES = [
     "key.pem", "KEY.PEM", "AuthKey_X.p8", "dev.P12", "server.key", "cert.pfx", ".env", "a/b/.env", "id_ed25519",
-    "x.mobileprovision", "a/config.json", "tokens.json", "history.sqlite", "Config/Local.xcconfig", ".claude/private-terms",
+    "x.mobileprovision", ".env.local", "a/.env.production", ".envrc", "Dir/.ENVRC", "caf\u00e9.key", 'a"b.pem', "tab\tx.p8",
+    "a/config.json", "tokens.json", "history.sqlite", "Config/Local.xcconfig", ".claude/private-terms",
 ]
-PLAIN_NAMES = ["Config/Base.xcconfig", "Contracts/apple/device.json", "docs/keys.md", "Sources/Vault/Key.swift", "scripts/environment.py"]
+PLAIN_NAMES = ["Config/Base.xcconfig", "Contracts/apple/device.json", "docs/keys.md", "Sources/Vault/Key.swift", "scripts/environment.py", "Sources/envelope.swift"]
 ALLOWED = "let name = " + chr(0x22) + "caf" + chr(0xE9) + chr(0x22) + chr(0x09) + "// " + chr(0x65E5) + chr(0x672C) + chr(0x0D) + chr(0x0A) + "done" + chr(0x0A)
 
 
@@ -115,21 +116,39 @@ def main() -> int:
     status, output = run({"Fuzz/corpus/seed": b"a\x00b\xff"})
     if status != 0:
         missed.append("a binary fuzz seed")
-        print(f"NOT REFUSED AS EXPECTED: a binary fuzz seed under Fuzz/corpus/ was refused (exit {status})", file=sys.stderr)
+        print(f"NOT REFUSED AS EXPECTED: a binary fuzz seed under Fuzz/corpus/ was refused, and it is exempt (exit {status})", file=sys.stderr)
     # A PNG is binary by content and name together: the signature and a .png name, both, pass (in either case).
     for name in ("shot.png", "SHOT.PNG"):
         status, output = run({name: PNG + b"\x00\xff\xfe"})
         if status != 0:
             missed.append(f"a real {name}")
-            print(f"NOT REFUSED AS EXPECTED: a real PNG named {name} was refused (exit {status})", file=sys.stderr)
+            print(f"NOT REFUSED AS EXPECTED: a real PNG named {name} was refused, and it is exempt (exit {status})", file=sys.stderr)
     # The tracked-secret grep, read from the workflow that runs it.
-    greps = re.findall(r"git ls-files \| grep (-\w+) '([^']*)'", CI.read_text())
+    text = CI.read_text()
+    block = re.search(r"      - name: No key, secret or local-only file is tracked\n(.*?)(?=\n      - name: |\Z)", text, re.S)
+    if not block:
+        raise SystemExit(f"check_text_selftest: no tracked-secret step in {CI}")
+    run_text = block.group(1)
+    live = [line for line in run_text.split("\n") if not line.lstrip().startswith("#")]
+    greps = re.findall(r"grep (-z\w+) '([^']*)'", "\n".join(live))
     if len(greps) != 1:
-        raise SystemExit(f"check_text_selftest: wanted one tracked-secret grep in {CI}, found {len(greps)}")
+        raise SystemExit(f"check_text_selftest: wanted one uncommented tracked-secret grep -z in {CI}, found {len(greps)}")
     flags, pattern = greps[0]
+    # The step itself, not only its pattern: names read NUL-terminated, a failing git stops the step, and a match fails it.
+    for what, wanted in [
+        ("pipefail", r"^\s*set -o pipefail\s*$"),
+        ("names read with git ls-files -z", r"^\s*git ls-files -z > "),
+        ("the grep inside an if ... ; then", r"^\s*if grep -z\w+ '[^']*' \S+ \| tr '\\0' '\\n'; then\s*$"),
+        ("exit 1 on a match", r"^\s*exit 1\s*$"),
+        ("the closing fi", r"^\s*fi\s*$"),
+    ]:
+        if not any(re.search(wanted, line) for line in live):
+            missed.append(f"the step lacks {what}")
+            print(f"NOT REFUSED AS EXPECTED: the tracked-secret step lacks {what}", file=sys.stderr)
 
     def matches(name: str) -> bool:
-        return subprocess.run(["grep", flags, pattern], input=name + "\n", capture_output=True, text=True).returncode == 0
+        # NUL-terminated, the way the step reads `git ls-files -z`.
+        return subprocess.run(["grep", flags, pattern], input=name.encode() + b"\0", capture_output=True).returncode == 0
 
     for name in SECRET_NAMES:
         if not matches(name):
@@ -139,7 +158,7 @@ def main() -> int:
         if matches(name):
             missed.append(f"plain name {name}")
             print(f"NOT REFUSED AS EXPECTED: the tracked-secret grep refuses {name}, an ordinary file", file=sys.stderr)
-    total = len(REFUSED) + 1 + len(NOT_UTF8) + 3 + len(SECRET_NAMES) + len(PLAIN_NAMES)
+    total = len(REFUSED) + 1 + len(NOT_UTF8) + 3 + len(SECRET_NAMES) + len(PLAIN_NAMES) + 5
     if missed:
         print(f"check_text_selftest: {len(missed)} of {total} cases were not refused as expected", file=sys.stderr)
         return 1
