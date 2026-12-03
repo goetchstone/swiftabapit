@@ -78,6 +78,10 @@ Act on the items your diff touches.
     that drives it and the stub switch it uses; one without both is a finding (failure-log 2026-10-16,
     "the stub could not fail"). Run mutants with a script that restores each file, and call an
     equivalent mutant equivalent, with the reason.
+    Start from a green control run of the unmutated copy, and count a kill only when a test fails,
+    never on a compile error (RULE-FEEDBACK 2026-11-12). Rerun each of the reviewer's surviving
+    mutants as the reviewer defined it, and list in the PR any you did not rerun or reran only
+    combined with another change.
     A mutant or a refusal goes in a commit message or a PR only with the command that ran and the output
     line that decided it: for a gate, its own message naming the reason, never an exit code alone (a copy
     named `a.app` fails the Release gate for its name). A count N/N is the number of mutant commands
