@@ -1,6 +1,7 @@
 import AppleBusiness
 import AppModels
 import Foundation
+import JSONAPI
 import Testing
 import TestSupport
 
@@ -9,6 +10,22 @@ import TestSupport
 @MainActor
 @Suite("Org switching and superseded loads", .serialized)
 struct OrgSwitchTests {
+    /// Serials sort as text, character by character: a numeric-aware sort put `DEMO1…` before `DEMO03…` (commit baa84f9,
+    /// which changed the order and had no test: failure-log 2026-12-03, "a commit said each fix had a test"). The world's
+    /// own serials are zero-padded, so either order sorts them alike; these two differ.
+    @Test func serialsSortAsTextNotAsNumbers() async throws {
+        let world = try await World.make(devices: ["a": 0, "b": 0])
+        world.stubs["a"]!.add(devices: ["ADEV1AAAAAA", "ADEV03AAAAA"].map { serial in
+            Resource(type: "orgDevices", id: serial, attributes: [
+                "serialNumber": .string(serial), "deviceModel": .string("MacBook Air"), "productFamily": .string("Mac"),
+                "status": .string("ASSIGNED"), "addedToOrgDateTime": .string("2025-04-30T22:05:14.192Z"),
+            ])
+        })
+        world.devices.load()
+        await world.settled(2)
+        #expect(world.devices.shown.map(\.serial) == ["ADEV03AAAAA", "ADEV1AAAAAA"])
+    }
+
     /// RACE1: after a switch the rows, services, CSV and Find were still org a's, and the state said "As of now".
     @Test func aSwitchClearsTheOldOrgAndReadsTheNewOne() async throws {
         let world = try await World.make()

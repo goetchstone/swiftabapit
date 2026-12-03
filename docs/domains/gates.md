@@ -23,6 +23,7 @@ mutant manifests).
   switch, every environment, argument or defaults read, and Vault's `MemoryStore` in debug code), `TreeTests`
   (every file lexes, and only Swift is compiled), `GateScriptTests` (the scripts' pipes), `ScannerTests` (the
   scanner's own tests).
+  `ViewWiringTests` holds fixes that live in a view's wiring, where no model test reaches, as the code they are.
   `GoldenTests` holds every parity golden to the pin and to a test that reads it, or to the phase that will.
 - `scripts/check_app.sh` — the Release gate; CI runs it on the Release build and again after an incremental
   `DEPLOYMENT_POSTPROCESSING=YES` build (an archive's strip), which costs seconds.
@@ -113,6 +114,8 @@ mutant manifests).
   the tokenizing import scan.
 - failure-log 2026-10-16, "the gate looked for what it could not see" (Phase 1b review H3, M1 and LOW, and a
   pipe that hid every `nm` hit): this runbook's gotchas.
+- failure-log 2026-12-03, "a commit said each fix had a test": `ViewWiringTests`, the
+  pins for fixes that live in a view's wiring.
 
 ## Gotchas / traps
 - **`\b` in a Swift `Regex` is a Unicode word boundary** (UAX #29). `.` doesn't break a word, so

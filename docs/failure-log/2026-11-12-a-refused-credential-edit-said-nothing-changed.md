@@ -41,3 +41,7 @@
 - **Prevention:** a credential save is tested at the window inside its Keychain write, and for what stays after every
   refusal, not only for having refused. Still only the team build can check the ACL (the spike) and whether an update of a
   user-presence item prompts (live check S1).
+- **Correction (2026-12-03):** the Fix field's last line is true of the seventeen changes the mutant run undid, all
+  in the screen models' package. Two fixes were a view's wiring (Cancel off during a save; a Test result cleared
+  when the editor closes) and had no test until `ViewWiringTests`:
+  failure-log 2026-12-03, "a commit said each fix had a test".

@@ -68,7 +68,11 @@ Act on the items your diff touches.
     mutants from an adversary's view: a value of another type, an extra file, a computed manifest edge, a
     second example (failure-log 2026-10-16). It reads any change to `.github/`, `scripts/check_*`,
     `Config/*.entitlements` or the graph lists first: a PR can weaken its own gate. Fix each real finding
-    with a test. A finding an invariant should have stopped → one RULE-FEEDBACK entry.
+    with a test, and name that test beside the fix in the commit body: "each with a test" is said only when
+    every fix has its line. A fix in a view's wiring, where no model test reaches, moves its logic to a
+    screen model or gets a `ViewWiringTests` pin
+    (failure-log 2026-12-03, "a commit said each fix had a test").
+    A finding an invariant should have stopped → one RULE-FEEDBACK entry.
 14. **Mutants**: for ported behaviour, mutate the code by hand and record the mutants the tests killed
     in the PR description. For each retry, refresh, cap, clamp and fallback in the diff, name the test
     that drives it and the stub switch it uses; one without both is a finding (failure-log 2026-10-16,
