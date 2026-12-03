@@ -144,16 +144,24 @@ struct AppleClientFailureTests {
         #expect(services == 1_001)
     }
 
-    /// Answers as the stub does, but its `links.next` carries only `cursor`: `limit` is cut from the body.
+    /// Answers as the stub does, but its `links.next` carries only `cursor`: `limit` is cut from it.
     private final class LimitlessNextLinks: Transport, Sendable {
         let inner: any Transport
         let seen = Mutex<[String]>([])
+        /// Next links that really lost their `limit`: a stub that spells its link differently would cut nothing.
+        let cuts = Mutex<Int>(0)
         init(_ inner: any Transport) { self.inner = inner }
         func send(_ request: URLRequest, limit: Int) async throws -> (Data, HTTPURLResponse) {
             let (data, response) = try await inner.send(request, limit: limit)
             guard let url = request.url, url.path == "/v1/mdmServers" else { return (data, response) }
             seen.withLock { $0.append(url.absoluteString) }
-            return (Data(String(decoding: data, as: UTF8.self).replacingOccurrences(of: "&limit=1000", with: "").utf8), response)
+            guard var body = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  var links = body["links"] as? [String: Any], let next = links["next"] as? String else { return (data, response) }
+            let cut = next.replacingOccurrences(of: "&limit=1000", with: "")
+            if cut != next { cuts.withLock { $0 += 1 } }
+            links["next"] = cut
+            body["links"] = links
+            return (try JSONSerialization.data(withJSONObject: body), response)
         }
     }
 
@@ -172,6 +180,7 @@ struct AppleClientFailureTests {
         #expect(sizes == [1000, 1000, 100])
         let requests = transport.seen.withLock { $0 }
         #expect(requests.count == 3)
+        #expect(transport.cuts.withLock { $0 } == 2)
         #expect(requests.dropFirst().allSatisfy { $0.contains("cursor=") && $0.contains("limit=1000") })
     }
 
