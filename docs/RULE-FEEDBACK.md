@@ -91,6 +91,13 @@ here and are already wired into the skills.
   `TreeTests.theProjectCompilesOnlyTheAppFolder`) and `scripts/check_app.sh`. Invariant 4's home line could say the
   lists are lists: an `improve-rules` edit, not made here.
 
+## 2026-12-02 — A golden pinned a function the app never calls
+- **What happened:** failure-log 2026-12-02, "The golden held a key the client never called": the Mosyle device dedupe had two implementations. The golden held the adapter's; the app ran the client's, which failed four of the golden's twelve cases.
+- **Invariant in force:** #6 (parity is a test).
+- **Why it didn't hold:** wrong layer. The parity test called a pure function directly, and nothing checked that the app's path calls that function.
+- **Would a rule have caught it?** only if enforced differently: a golden for behaviour the app reaches through a client is also run through that client and its stub, and a runbook's "is to switch" is a plan Status item.
+- **Enforcement home if changed:** tripwire test (`theClientDeduplicatesAsTheGoldenDoes`); skill (`pre-commit` item 7).
+
 ## 2026-11-12 — A convenience met a rule that hid it
 - **What happened:** PR #18's review (failure-log 2026-11-12, "an org joined a client nobody could see"): "a new org joins
   the active client when it has room" and "no client UI with one client" each made sense. Together, a second customer's org

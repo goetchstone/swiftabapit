@@ -74,8 +74,8 @@ collectors follow Phase 3's store (`docs/domains/logs-stream.md`).
   the adapter's sources (defect 1: the bypass codes aren't asked for unless the column fallback below has had to
   ask for every column, and the adapter drops them whenever they are sent), deduplicated by abapit's key (the first
   truthy of serial and UDID, a number as well as a string, compared as Python's set compares: `1000`, `1e3` and
-  `1000.0` are one key, `true` is `1`, a zero is no key; past `Int`'s range an integer and an equal float stay two,
-  a recorded deviation). The stream sends no empty page.
+  `1000.0` are one key, `true` is `1`, a zero is no key; this is `MosyleAdapter.deviceKey`, held to the golden through the client by
+  `MosyleFailureTests.theClientDeduplicatesAsTheGoldenDoes`). The stream sends no empty page.
 - **The column fallback** (Phase 7a review H3). abapit sent only `os` and `page`.
   Mosyle's in-console doc lists 27 of the 33 names as `specific_columns` names. It does not list six, which came from
   third-party research: `enrollment_type`, `currentconsolemanageduser`, `imei`, `meid`, `date_enroll` and
@@ -260,8 +260,9 @@ collectors follow Phase 3's store (`docs/domains/logs-stream.md`).
   `str()` (`1000.0`). Only the fields abapit `str()`'d (ids, the family's words, a log's stamp) use the Python rule.
 - **The device dedupe key** is `MosyleAdapter.deviceKey`: by value for a number (`123` = `123.0` = `1.23e2`, `true`
   = `1`; `"123"` differs), by code points for a string; a list or an object is no key (abapit raised `TypeError`).
-  `MosyleClient.devices()` still keys on string serials only, and is to switch to it, with a client test through
-  the stub (one page holding `123`, `123.0` and `"123"`).
+  `MosyleClient.devices()` calls it, and `MosyleFailureTests.theClientDeduplicatesAsTheGoldenDoes` runs the golden's
+  twelve `dedupe_devices` cases through the client and the stub. The client had its own copy, which failed four of
+  them (failure-log 2026-12-02, "The golden held a key the client never called").
 - **Compliance stamps** are ASCII, hour 1 to 12, a real proleptic Gregorian date; anything else stays raw, as abapit
   showed it. A log entry that isn't an object is skipped (abapit raised `AttributeError` and lost the page; the
   golden's `abapit_without_junk` is abapit's reading with the junk out, which the test holds the expectation to).

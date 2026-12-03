@@ -270,40 +270,12 @@ public actor MosyleClient {
 
     // MARK: plumbing
 
-    /// abapit's dedupe key, `raw.get("serial_number") or raw.get("deviceudid")`: the first truthy one, so an empty
-    /// serial or a zero is no key, and a number is a key as well as a string (Python's `12345` and `"12345"` stay
-    /// two). Numbers are keyed as Python's set compares them: `12345`, `12345.0` and `1.2345e4` are one key, and
-    /// `true` is `1` (Phase 7a's verification). One deviation, recorded: past `Int`'s range an integer and an equal
-    /// float stay two keys, where Python makes them one.
-    static func deviceKey(_ raw: JSONObject) -> String? {
-        for field in ["serial_number", "deviceudid"] {
-            switch raw[field] {
-            case .string(let text)? where !text.isEmpty: return "s" + text
-            case .number(let text)?: if let key = number(text) { return "n" + key }
-            case .bool(true)?: return "n1"
-            default: continue
-            }
-        }
-        return nil
-    }
-
-    /// A JSON number's value as Python compares it, or nil for a zero (falsy). An integer is exact; a float that is a
-    /// whole number in `Int`'s range is that integer; any other float is its shortest spelling, one per `Double`.
-    static func number(_ text: String) -> String? {
-        if let int = Int(text) { return int == 0 ? nil : String(int) }
-        if text.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == "-") }) { return text }
-        guard let value = Double(text) else { return text }
-        if value == 0 { return nil }
-        if value.isFinite, value == value.rounded(), let int = Int(exactly: value) { return String(int) }
-        return "\(value)"
-    }
-
     private func allDevices(_ yield: (MosylePage) -> Void) async throws {
-        var seen: Set<String> = [], cut = false
+        var seen: Set<MosyleAdapter.DeviceKey> = [], cut = false
         for os in MosyleRead.platforms {
             let ends = MosyleRead.ends(MosyleRead.devices(os: os, page: 1))
             try await walk({ try await self.devicesPage(os: os, page: $0) }, keys: ["devices"], endOfList: ends) { raw, capped in
-                let fresh = raw.filter { device in Self.deviceKey(device).map { seen.insert($0).inserted } ?? true }
+                let fresh = raw.filter { device in MosyleAdapter.deviceKey(device).map { seen.insert($0).inserted } ?? true }
                 guard !fresh.isEmpty else { return false }
                 // Once any platform was cut, every later page says so: the screen reads the last one (review L3).
                 cut = cut || capped
