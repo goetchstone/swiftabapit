@@ -114,6 +114,7 @@ public final class MosyleStub: Transport, Sendable {
         var wrapsPages = false
         var ignoresColumns = false
         var hold: (path: String, fromPage: Int, skipping: Int)?
+        var holdLimit: Int?
         var released = false
         var waiting: [Int: CheckedContinuation<Void, Never>] = [:]
         var waiters = 0
@@ -190,7 +191,13 @@ public final class MosyleStub: Transport, Sendable {
     /// A slow tenant: requests to `path` for page `fromPage` on wait until `release()` (or 5 s, so a walk that never
     /// lets the test release fails the test instead of hanging the suite). A test can stop a walk with a page still
     /// out and see that no other page is asked for. With `skipping`, that many such requests go through first.
-    public func holdRequests(to path: String, fromPage: Int, skipping: Int = 0) { state.withLock { $0.hold = (path, fromPage, skipping) } }
+    public func holdRequests(to path: String, fromPage: Int, skipping: Int = 0) { state.withLock { ($0.hold, $0.holdLimit) = ((path, fromPage, skipping), nil) } }
+    /// As `holdRequests`, for the next `count` requests to `path` only: a request after them is answered at once. A test
+    /// holds one read, lets the read that superseded it finish, then releases the first, so the superseded read answers
+    /// last. It also clears an earlier `release()`, so a test can hold again after releasing.
+    public func holdNext(_ count: Int, to path: String) {
+        state.withLock { ($0.hold, $0.holdLimit, $0.released) = ((path, 1, 0), $0.waiters + count, false) }
+    }
     public func release() {
         let waiting = state.withLock { state in
             state.released = true
@@ -234,7 +241,7 @@ public final class MosyleStub: Transport, Sendable {
         let operation = object?["operation"]?.string ?? ""
         let waiter = state.withLock { state -> Int? in
             state.requests.append("\(method) \(host.rawValue)\(path) \(operation)".trimmingCharacters(in: .whitespaces))
-            guard let hold = state.hold, hold.path == path, !state.released, (object?["options"]?["page"]?.int ?? 1) >= hold.fromPage else {
+            guard let hold = state.hold, hold.path == path, !state.released, state.waiters < state.holdLimit ?? .max, (object?["options"]?["page"]?.int ?? 1) >= hold.fromPage else {
                 return nil
             }
             if hold.skipping > 0 {
