@@ -5,6 +5,7 @@ import Foundation
 import HTTPCore
 import JSONAPI
 import Security
+import Synchronization
 import Testing
 import TestSupport
 import Vault
@@ -129,7 +130,8 @@ struct AppleClientFailureTests {
         #expect(try await harness.allDevices().count == 1)
     }
 
-    /// Review M6: pages past the first follow Apple's cursor-only next link at the size the first page asked for.
+    /// Review M6: pages past the first are asked at the size the first page asked for. The device list pages by cursor,
+    /// so this holds the cursor path; `theClientPassesTheFirstPagesLimitToTheFollow` holds the lists that follow `links.next`.
     @Test func laterPagesKeepTheirSize() async throws {
         let harness = try await Harness(devices: 2_100)
         var sizes: [Int] = []
@@ -140,6 +142,46 @@ struct AppleClientFailureTests {
         var services = 0
         for try await page in harness.client.services() { services += page.items.count }
         #expect(services == 1_001)
+    }
+
+    /// Answers as the stub does, but its `links.next` carries only `cursor`: `limit` is cut from it.
+    private final class LimitlessNextLinks: Transport, Sendable {
+        let inner: any Transport
+        let seen = Mutex<[String]>([])
+        /// Next links that really lost their `limit`: a stub that spells its link differently would cut nothing.
+        let cuts = Mutex<Int>(0)
+        init(_ inner: any Transport) { self.inner = inner }
+        func send(_ request: URLRequest, limit: Int) async throws -> (Data, HTTPURLResponse) {
+            let (data, response) = try await inner.send(request, limit: limit)
+            guard let url = request.url, url.path == "/v1/mdmServers" else { return (data, response) }
+            seen.withLock { $0.append(url.absoluteString) }
+            guard var body = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  var links = body["links"] as? [String: Any], let next = links["next"] as? String else { return (data, response) }
+            let cut = next.replacingOccurrences(of: "&limit=1000", with: "")
+            if cut != next { cuts.withLock { $0 += 1 } }
+            links["next"] = cut
+            body["links"] = links
+            return (try JSONSerialization.data(withJSONObject: body), response)
+        }
+    }
+
+    /// The client passes the first page's `limit` to the follow. This models a next link without `limit`, which the
+    /// runbook marks "check live" (docs/domains/http-core.md), so it is a robustness guard, not a claim about what Apple
+    /// sends: the stub's own next link keeps `limit`, which would hide `AppleClient` forgetting to pass it on.
+    @Test func theClientPassesTheFirstPagesLimitToTheFollow() async throws {
+        let harness = try await Harness(devices: 1)
+        harness.stub.add(services: (0..<2_100).map { Harness.service("SVC\($0)", name: "S\($0)") })
+        let transport = LimitlessNextLinks(harness.stub)
+        let client = AppleClient(account: TokenBroker.Account(org: "acme", scope: .business, clientID: Harness.clientID,
+                                                              keyID: Harness.keyID, teamID: ""),
+                                 vault: harness.vault, transport: transport, limiter: harness.limiter)
+        var sizes: [Int] = []
+        for try await page in client.services() { sizes.append(page.items.count) }
+        #expect(sizes == [1000, 1000, 100])
+        let requests = transport.seen.withLock { $0 }
+        #expect(requests.count == 3)
+        #expect(transport.cuts.withLock { $0 } == 2)
+        #expect(requests.dropFirst().allSatisfy { $0.contains("cursor=") && $0.contains("limit=1000") })
     }
 
     /// Phase 1b review (mutant "broker: VaultError not mapped"): a Keychain refusal while signing the assertion
