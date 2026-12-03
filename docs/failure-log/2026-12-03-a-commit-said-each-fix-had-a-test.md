@@ -1,6 +1,6 @@
 # 2026-12-03 — A commit said each fix had a test, and four fixes in the app target had none
 
-- **Symptom:** a review on 2026-12-03 read each fix commit's claim against its diff. 3703c5f (PR #17) says "each
+- **Symptom:** a review on 2026-11-18 read each fix commit's claim against its diff. 3703c5f (PR #17) says "each
   with a test that fails when undone". Two of its fixes had no test: Cancel is off while a Mosyle save runs
   (`App/Screens/MosyleOrgEditor.swift`), and a Test result goes when the Mosyle editor closes
   (`App/Screens/SettingsView.swift`). baa84f9 (PR #6, a `fix:`) made serials sort as text and put the Activation
