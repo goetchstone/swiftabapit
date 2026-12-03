@@ -27,6 +27,22 @@ its entries on parity copying the reference's defects, the reviewer's checkout c
 stacked PRs closing, invisible characters from an editing tool and the wrong GitHub account all apply
 here and are already wired into the skills.
 
+## 2026-12-03 — A commit said each fix had a test; two fixes lived where no test reads
+- **What happened:** 3703c5f (PR #17) says its fixes come "each with a test that fails when undone", and its
+  failure-log entry says the same. The seventeen changes its mutant run undid, all in the screen models' package,
+  did. Two fixes were one line each in a view, and the app target has no tests. baa84f9 (PR #6, a `fix:`)
+  changed the Devices sort and the Activation Lock holder's words in the app target with no test and no
+  failure-log entry. Both are in failure-log 2026-12-03, "a commit said each fix had a test".
+- **Invariant in force:** none numbered: the `post-failure` skill's step 2 (the reproduction becomes the
+  regression test) and `pre-commit` item 13 ("fix each real finding with a test").
+- **Why it didn't hold:** not covered as a check. The mutant run listed 17 mutants by name, and nothing compared
+  that list with the commit's list of fixes. A fix in a view can't fail a package test, so it fell out of the
+  count unseen.
+- **Would a rule have caught it?** yes, if stated: the commit body names the test beside each fix, and "each" is
+  said only when every fix has its line.
+- **Enforcement home if changed:** skill (`pre-commit` item 13, changed with this entry) and tripwire tests
+  (`ViewWiringTests` for a view's wiring; logic moves to a screen model, as `DeviceDetailModel.lockHolder` did).
+
 ## 2026-12-03 — Three goldens had no reader, and nothing could see a golden edited by hand
 - **What happened:** a review on 2026-11-18 found `assign_plan.json`, `blueprint_relationship.json` and `diff.json`,
   and three of `reports.json`'s eleven functions (`coverage_report`, `fleet_age_report`, `item_label`), read by no

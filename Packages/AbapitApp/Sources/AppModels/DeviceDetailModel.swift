@@ -52,6 +52,17 @@ public final class DeviceDetailModel {
     /// How far back the timeline reads: abapit's device page read 30 days.
     public nonisolated static let timelineDays = 30
 
+    /// Who holds an Activation Lock, in words; a value Apple adds later shows as sent, and none as a dash.
+    public nonisolated static func lockHolder(_ type: OpenEnum<LockType>?) -> String {
+        switch type {
+        case .known(.mdm)?: "The organization (MDM)"
+        case .known(.user)?: "A person's Apple Account"
+        case .known(.none)?: "Nobody"
+        case .unknown(let raw)?: raw
+        case nil: "—"
+        }
+    }
+
     public private(set) var serial: String?
     public private(set) var device: Panel<OrgDevice> = .loading
     public private(set) var coverage: Panel<[AppleCareCoverage]> = .loading
