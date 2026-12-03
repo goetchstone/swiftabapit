@@ -216,7 +216,8 @@ collectors follow Phase 3's store (`docs/domains/logs-stream.md`).
   `jwtLifetime`, `queue` (any status and body, for a path, a host and a page, the login included: 403, 405, 429,
   5xx, a 200 that isn't JSON or isn't Mosyle's shape, a login without a token), `failEnvelope`, `endLists`,
   `lackColumns`, `ignorePaging`, `wrapPages`, `ignoreColumns`, `holdRequests`/`release` (a page still out when the
-  stream stops), and the Logs Stream's login (`Account.logsToken`). `sendRowsAsStrings` went: the client never
+  stream stops), `holdNext` (one read held while the read that superseded it lands, so the superseded one answers
+  last), and the Logs Stream's login (`Account.logsToken`). `sendRowsAsStrings` went: the client never
   relies on `rows`, and the parity test holds its parse.
 - Phase 7a's review (27 of 30 mutants survived): the malformed 200s (H2), the stub's columns being the adapter's
   (H3), the one list end (M1), the login storms (M2), the unreached branches (M3) and the allowlist scan's gaps (M4).
@@ -371,6 +372,12 @@ collectors follow Phase 3's store (`docs/domains/logs-stream.md`).
 
 ## Testing / live-verification status
 - Offline: green (`MosyleTests`, `MosyleModelsTests`, the route scans); the mutants are in the Phase 7a PR.
+- The checks in `MosyleModel` that stop a superseded read from writing (failure-log 2026-12-03): `start`'s cancel, `finish`'s
+  check, the page loop's check, the check after the loop and the members' check each have a test in `MosyleReviewTests`
+  that kills its mutant, through the stub's `holdNext`. Not driven (each survives as a mutant): the check in `start`'s
+  `catch` (a superseded read that fails), and, where a cancel and a token both stop the same write, taking one away alone
+  (`reset`'s cancel or its token bump, `Members.show`'s cancel or its token bump, the token half of `current`, either
+  half of the members' check).
 - Live (operator, Phase 7): a login, the device count per platform against Mosyle's console, a 401 from an
   IP-restricted token reading as such, **the device list with every requested column and no `UNKNOWN_COLUMNS`
   fallback in the log**, and the assumptions above.

@@ -27,6 +27,19 @@ its entries on parity copying the reference's defects, the reviewer's checkout c
 stacked PRs closing, invisible characters from an editing tool and the wrong GitHub account all apply
 here and are already wired into the skills.
 
+## 2026-12-03 — "Not killed, by design" stood on a reason nobody ran
+- **What happened:** PR #16 kept four surviving mutants (the checks that stop a superseded Mosyle read from writing) as
+  "not killed, by design", because "a cancelled request the stub releases throws first, so a stub can't reach the window".
+  A review on 2026-11-18 ran it: the stub answers a cancelled request, and all four die once the superseded read answers
+  last (failure-log 2026-12-03, "a guard called unreachable was never tried").
+- **Invariant in force:** #5, "a branch no stub can reach is untested"; `pre-commit` item 14 (a guard without a test and a
+  stub switch is a finding).
+- **Why it didn't hold:** weak wording. Item 14 lets a survivor be called equivalent "with the reason"; the reason was a
+  sentence from the review, accepted in the PR description, and no test or script stood behind it.
+- **Would a rule have caught it?** only if enforced differently: a survivor kept "by design" names the test or the script
+  that shows the window can't be reached, and is listed in the area's runbook, not only in the PR.
+- **Enforcement home if changed:** skill (`pre-commit` item 14), with the runbook's "not driven" list as the backstop.
+
 ## 2026-12-03 — A deviation was recorded in a comment, where invariant 6 asks for a golden
 - **What happened:** PR #16 ported three Mosyle reports that read a version or a date that isn't a string by its text,
   where abapit merged the rows or raised. The code said "a recorded deviation, no golden holds one" and the PR said "the

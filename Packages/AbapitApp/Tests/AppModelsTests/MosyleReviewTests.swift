@@ -42,6 +42,97 @@ struct MosyleReviewTests {
         #expect(world.mosyle.adminLog.rows.isEmpty && world.mosyle.adminLog.partialCount == nil)
     }
 
+    /// Mutants 1 and 2 (the cancel in `start`, the check in `finish`): a range's read that a newer range superseded answers after the newer
+    /// one has landed, and writes nothing. Without the cancel in `start`, or the check in `finish`, its rows replace the
+    /// newer range's.
+    @Test func aSupersededRangeThatAnswersLastWritesNothing() async throws {
+        let world = try await World.make(mosyle: true)
+        Self.twoEntries(world)
+        world.mosyle.load()
+        await eventually("devices") { Self.loaded(world.mosyle.devices.state) }
+        world.mosyleStub.holdNext(1, to: "/v1/adminlogs")
+        world.mosyle.tab = .adminLog
+        await eventually("30 days held") { world.mosyleStub.requests.filter { $0.contains("/v1/adminlogs") }.count == 1 }
+        world.mosyle.adminDays = 7
+        await eventually("7 days") { Self.loaded(world.mosyle.adminLog.state) }
+        #expect(world.mosyle.adminLog.rows.map(\.title) == ["Today"])
+        let finished = world.mosyle.readsFinished
+        world.mosyleStub.release()
+        await eventually("the 30-day read returned") { world.mosyle.readsFinished > finished }
+        #expect(world.mosyle.adminLog.rows.map(\.title) == ["Today"], "the superseded 30-day read wrote its rows")
+        #expect(world.mosyleStub.requests.filter { $0.contains("/v1/adminlogs") }.count == 2)
+    }
+
+    /// The same for the devices (mutant 3): a Refresh's read lands, then the read it superseded answers with a device more.
+    @Test func aSupersededDeviceReadThatAnswersLastWritesNothing() async throws {
+        let world = try await World.make(mosyle: true)
+        world.mosyleStub.add(devices: [MosyleScreenTests.device("MAC1")], os: "mac")
+        world.mosyleStub.holdNext(1, to: "/v1/devices")
+        world.mosyle.load()
+        await eventually("held") { world.mosyleStub.requests.contains { $0.contains("/v1/devices") } }
+        world.mosyle.load(force: true)
+        await eventually("the Refresh") { Self.loaded(world.mosyle.devices.state) }
+        #expect(world.mosyle.devices.rows.map(\.serial) == ["MAC1"])
+        world.mosyleStub.add(devices: [MosyleScreenTests.device("MAC2")], os: "mac")
+        world.mosyleStub.add(devices: [MosyleScreenTests.device("PHONE1", os: "ios")], os: "ios")
+        world.mosyleStub.release()
+        await eventually("the first read returned") { world.mosyle.readsFinished >= 2 }
+        #expect(world.mosyle.devices.rows.map(\.serial) == ["MAC1"], "the superseded read wrote its page")
+        #expect(Self.loaded(world.mosyle.devices.state))
+    }
+
+    /// Keeps the main actor (no `await`) until `done()` or ten seconds pass: whatever is waiting to run on it keeps waiting.
+    static func holdTheMainActor(until done: () -> Bool) {
+        let end = ContinuousClock.now + .seconds(10)
+        while !done(), ContinuousClock.now < end { Thread.sleep(forTimeInterval: 0.001) }
+    }
+
+    /// Mutant 3 again, the window the test above can't reach: a page that arrived while the main actor was busy and is handled only
+    /// after a Refresh began. The main actor is held here on purpose until the first read has asked for everything, so
+    /// its page is waiting when the Refresh resets the lists; without the check in the page loop that row lands in the new
+    /// read's list, and the device shows twice.
+    @Test func aPageThatArrivedBeforeARefreshIsDroppedAfterIt() async throws {
+        let world = try await World.make(mosyle: true)
+        world.mosyleStub.add(devices: [MosyleScreenTests.device("MAC1")], os: "mac")
+        func asked() -> Int { world.mosyleStub.requests.filter { $0.contains("/v1/devices") }.count }
+        world.mosyle.load()
+        await eventually("a whole read") { Self.loaded(world.mosyle.devices.state) }
+        let whole = asked()
+        world.mosyleStub.holdNext(1, to: "/v1/devices")
+        world.mosyle.load(force: true)
+        await eventually("held") { asked() == whole + 1 }
+        world.mosyleStub.release()
+        Self.holdTheMainActor { asked() == whole * 2 }
+        #expect(asked() == whole * 2, "waited 10 s with the main actor held for the held read to ask for all \(whole) pages; it had asked for \(asked())")
+        world.mosyle.load(force: true)
+        await eventually("all three reads returned") { world.mosyle.readsFinished >= 3 && Self.loaded(world.mosyle.devices.state) }
+        #expect(world.mosyle.devices.rows.map(\.serial) == ["MAC1"], "the superseded read's page landed in the new list")
+    }
+
+    /// And for a group's members (mutant 4): the group chosen second lands, then the first group's members answer.
+    @Test func aGroupNoLongerChosenNeverShowsItsMembers() async throws {
+        let world = try await World.make(mosyle: true)
+        world.mosyleStub.add(devices: [MosyleScreenTests.device("MAC1"), MosyleScreenTests.device("MAC2")], os: "mac")
+        world.mosyleStub.add(deviceGroups: [["iddevicegroup": .string("G1"), "name": .string("Studio")],
+                                            ["iddevicegroup": .string("G2"), "name": .string("Lab")]], os: "mac")
+        world.mosyleStub.add(members: [("UDID-MAC1", true)], toGroup: "G1")
+        world.mosyleStub.add(members: [("UDID-MAC2", true)], toGroup: "G2")
+        world.mosyle.load()
+        world.mosyle.tab = .deviceGroups
+        await eventually("lists") { Self.loaded(world.mosyle.devices.state) && Self.loaded(world.mosyle.deviceGroups.state) }
+        let asked = world.mosyleStub.requests.count
+        world.mosyleStub.holdNext(1, to: "/v1/devicegroups")
+        world.mosyle.selectedGroup = "G1"
+        await eventually("G1 held") { world.mosyleStub.requests.count > asked }
+        world.mosyle.selectedGroup = "G2"
+        await eventually("G2") { world.mosyle.members.readsFinished >= 1 }
+        #expect(world.mosyle.memberRows.map(\.udid) == ["UDID-MAC2"])
+        world.mosyleStub.release()
+        await eventually("G1 returned") { world.mosyle.members.readsFinished >= 2 }
+        #expect(world.mosyle.memberRows.map(\.udid) == ["UDID-MAC2"], "the group no longer chosen showed its members")
+        #expect(world.mosyle.members.group == "G2")
+    }
+
     /// M24: a range chosen before the admin log was ever shown reads nothing; showing it reads that range.
     @Test func aRangeChosenBeforeTheLogIsShownReadsNothing() async throws {
         let world = try await World.make(mosyle: true)
