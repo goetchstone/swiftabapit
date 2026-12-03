@@ -48691,6 +48691,75 @@
    }
   },
   {
+   "function": "device_timeline",
+   "input": {
+    "abm_attrs": {
+     "orderDateTime": "2026-01-01",
+     "addedToOrgDateTime": 20260102
+    },
+    "mosyle_attrs": {
+     "enrolledAt": "2026-01-03",
+     "lastPush": 1700000000,
+     "lastCheckIn": 0,
+     "lastMdmCheckIn": 2026.5
+    },
+    "audit_events": [
+     {
+      "type": "auditEvents",
+      "id": "evt-number",
+      "attributes": {
+       "type": "DEVICE_ADDED_TO_ORG",
+       "eventDateTime": 1700000001
+      }
+     }
+    ]
+   },
+   "expected": {
+    "ok": [
+     {
+      "when": "20260102",
+      "kind": "added",
+      "label": "Added to Apple Business",
+      "source": "ABM"
+     },
+     {
+      "when": "2026.5",
+      "kind": "checkin",
+      "label": "MDM check-in",
+      "source": "Mosyle"
+     },
+     {
+      "when": "2026-01-03",
+      "kind": "enrolled",
+      "label": "Enrolled in Mosyle",
+      "source": "Mosyle"
+     },
+     {
+      "when": "2026-01-01",
+      "kind": "ordered",
+      "label": "Ordered",
+      "source": "ABM"
+     },
+     {
+      "when": "1700000001",
+      "kind": "audit",
+      "label": "Device Added To Org",
+      "source": "ABM"
+     },
+     {
+      "when": "1700000000",
+      "kind": "push",
+      "label": "Last MDM push",
+      "source": "Mosyle"
+     }
+    ]
+   },
+   "abapit": {
+    "error": "TypeError",
+    "message": "'<' not supported between instances of 'str' and 'float'"
+   }
+  },
+  {
    "function": "mosyle_os_breakdown",
    "input": {
     "devices": [
@@ -52345,6 +52414,106 @@
       ]
      ],
      "total": 8,
+     "max_count": 2
+    }
+   }
+  },
+  {
+   "function": "mosyle_os_breakdown",
+   "input": {
+    "devices": [
+     {
+      "type": "orgDevices",
+      "id": "NUM0",
+      "attributes": {
+       "osVersion": 26
+      }
+     },
+     {
+      "type": "orgDevices",
+      "id": "NUM1",
+      "attributes": {
+       "osVersion": 26.0
+      }
+     },
+     {
+      "type": "orgDevices",
+      "id": "NUM2",
+      "attributes": {
+       "osVersion": "26"
+      }
+     },
+     {
+      "type": "orgDevices",
+      "id": "NUM3",
+      "attributes": {
+       "osVersion": "26.0"
+      }
+     },
+     {
+      "type": "orgDevices",
+      "id": "NUM4",
+      "attributes": {
+       "osVersion": 0
+      }
+     },
+     {
+      "type": "orgDevices",
+      "id": "NUM5",
+      "attributes": {
+       "osVersion": null
+      }
+     }
+    ]
+   },
+   "expected": {
+    "ok": {
+     "rows": [
+      [
+       "26",
+       2,
+       33.3
+      ],
+      [
+       "26.0",
+       2,
+       33.3
+      ],
+      [
+       "Unknown",
+       2,
+       33.3
+      ]
+     ],
+     "total": 6,
+     "max_count": 2
+    }
+   },
+   "abapit": {
+    "ok": {
+     "rows": [
+      [
+       26,
+       2,
+       33.3
+      ],
+      [
+       "26",
+       1,
+       16.7
+      ],
+      [
+       "26.0",
+       1,
+       16.7
+      ],
+      [
+       "Unknown",
+       2,
+       33.3
+      ]
+     ],
+     "total": 6,
      "max_count": 2
     }
    }
@@ -57874,6 +58043,87 @@
      "never_count": 4,
      "days": 31
     }
+   }
+  },
+  {
+   "function": "mosyle_stale_devices",
+   "input": {
+    "devices": [
+     {
+      "type": "orgDevices",
+      "id": "NUMBER",
+      "attributes": {
+       "lastCheckIn": 1700000000
+      }
+     },
+     {
+      "type": "orgDevices",
+      "id": "LIST",
+      "attributes": {
+       "lastCheckIn": [
+        "2026-01-01"
+       ]
+      }
+     },
+     {
+      "type": "orgDevices",
+      "id": "OLD",
+      "attributes": {
+       "lastCheckIn": "2026-01-01T00:00:00Z"
+      }
+     },
+     {
+      "type": "orgDevices",
+      "id": "NEW",
+      "attributes": {
+       "lastCheckIn": "2026-10-16T00:00:00Z"
+      }
+     }
+    ],
+    "days": 30
+   },
+   "expected": {
+    "ok": {
+     "rows": [
+      {
+       "serial": "NUMBER",
+       "deviceModel": "",
+       "productFamily": "",
+       "osVersion": "",
+       "lastCheckIn": 1700000000,
+       "currentUser": "",
+       "days_stale": null
+      },
+      {
+       "serial": "LIST",
+       "deviceModel": "",
+       "productFamily": "",
+       "osVersion": "",
+       "lastCheckIn": [
+        "2026-01-01"
+       ],
+       "currentUser": "",
+       "days_stale": null
+      },
+      {
+       "serial": "OLD",
+       "deviceModel": "",
+       "productFamily": "",
+       "osVersion": "",
+       "lastCheckIn": "2026-01-01T00:00:00Z",
+       "currentUser": "",
+       "days_stale": 288
+      }
+     ],
+     "total": 4,
+     "stale_count": 3,
+     "never_count": 2,
+     "days": 30
+    }
+   },
+   "abapit": {
+    "error": "AttributeError",
+    "message": "'int' object has no attribute 'replace'"
    }
   },
   {

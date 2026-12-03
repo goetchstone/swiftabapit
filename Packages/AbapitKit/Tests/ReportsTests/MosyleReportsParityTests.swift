@@ -45,10 +45,13 @@ struct MosyleReportsParityTests {
     }
 
     /// 15 drawn fleets, then four hand-written: a version spelled Unknown merged with the missing ones, ties by code point,
-    /// NFC and NFD versions as two rows, an empty fleet, and a share of 3 in 16.
+    /// NFC and NFD versions as two rows, an empty fleet, and a share of 3 in 16. Then the one deviation (case 19): versions
+    /// sent as numbers count by the name shown, where abapit's Counter keyed `26` and `26.0` as one and `"26"` apart.
     @Test func osBreakdownMatchesTheGolden() throws {
         let cases = try Self.cases("mosyle_os_breakdown")
-        #expect(cases.count == 19)
+        #expect(cases.count == 20)
+        #expect(cases.indices.filter { cases[$0]["abapit"] != nil } == [19])
+        #expect(cases[19]["abapit"]?["ok"]?["rows"]?.array?.count == 4 && cases[19]["expected"]?["ok"]?["rows"]?.array?.count == 3)
         for (index, item) in cases.enumerated() {
             let report = OSBreakdown(Self.resources(item["input"]?["devices"]))
             let expected = try #require(item["expected"]?["ok"])
@@ -63,10 +66,13 @@ struct MosyleReportsParityTests {
     }
 
     /// 15 drawn fleets, then the same eleven devices at 0, 1, 30 and 31 days: exactly the threshold, a microsecond short, an
-    /// offset, a naive date, a check-in ahead of now, unreadable dates, and equal ages kept in their order.
+    /// offset, a naive date, a check-in ahead of now, unreadable dates, and equal ages kept in their order. Then the one
+    /// deviation (case 19): a check-in that isn't a string never checked in and keeps its value, where abapit raised.
     @Test func staleDevicesMatchTheGolden() throws {
         let cases = try Self.cases("mosyle_stale_devices")
-        #expect(cases.count == 19)
+        #expect(cases.count == 20)
+        #expect(cases.indices.filter { cases[$0]["abapit"] != nil } == [19])
+        #expect(cases[19]["abapit"]?["error"]?.string == "AttributeError" && cases[19]["expected"]?["ok"]?["never_count"]?.int == 2)
         for (index, item) in cases.enumerated() {
             let input = try #require(item["input"])
             let days = try #require(input["days"]?.int)
@@ -84,15 +90,18 @@ struct MosyleReportsParityTests {
             #expect(report.days == expected["days"]?.int, "case \(index)")
         }
         // The 30-day run (0, 1, 30, 31): exactly 30 days is stale, a microsecond less isn't.
-        let edge = try #require(cases[cases.count - 2]["expected"]?["ok"]?["rows"]?.array?.compactMap { $0["serial"]?.string })
+        let edge = try #require(cases[17]["expected"]?["ok"]?["rows"]?.array?.compactMap { $0["serial"]?.string })
         #expect(edge.contains("EDGE") && !edge.contains("SHORT") && edge.contains("OFFSET") && edge.contains("NAIVE"))
     }
 
     /// 20 drawn devices, then three hand-written: equal dates in the order added, a missing type, falsy outcomes, and
-    /// Python's `title()` over digits, `ß`, accents and a combining mark after an underscore.
+    /// Python's `title()` over digits, `ß`, accents and a combining mark after an underscore. Then the one deviation (case
+    /// 23): dates that aren't strings are read by their text, where abapit's sort raised.
     @Test func timelineMatchesTheGolden() throws {
         let cases = try Self.cases("device_timeline")
-        #expect(cases.count == 23)
+        #expect(cases.count == 24)
+        #expect(cases.indices.filter { cases[$0]["abapit"] != nil } == [23])
+        #expect(cases[23]["abapit"]?["error"]?.string == "TypeError" && cases[23]["expected"]?["ok"]?.array?.count == 6)
         for (index, item) in cases.enumerated() {
             let input = try #require(item["input"])
             let items = MergedTimeline.items(apple: input["abm_attrs"]?.object, mosyle: input["mosyle_attrs"]?.object,

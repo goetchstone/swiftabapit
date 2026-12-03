@@ -27,6 +27,19 @@ its entries on parity copying the reference's defects, the reviewer's checkout c
 stacked PRs closing, invisible characters from an editing tool and the wrong GitHub account all apply
 here and are already wired into the skills.
 
+## 2026-12-03 — A deviation was recorded in a comment, where invariant 6 asks for a golden
+- **What happened:** PR #16 ported three Mosyle reports that read a version or a date that isn't a string by its text,
+  where abapit merged the rows or raised. The code said "a recorded deviation, no golden holds one" and the PR said "the
+  deviations are recorded in the code". A review on 2026-11-18 found it and the three cases were added
+  (failure-log 2026-12-03, "a deviation recorded in a comment, not in a golden").
+- **Invariant in force:** #6, "the fixture holds the corrected expectation and abapit's output beside it, and a test keeps
+  that deviation list short"; `pre-commit` item 7.
+- **Why it didn't hold:** wrong layer. The rule lives in a skill and a review; a comment satisfied the author and the
+  reviewer did not ask for the case.
+- **Would a rule have caught it?** only if enforced differently: a tripwire that fails when a source file says
+  "deviation" for a function whose golden cases hold no `abapit` field.
+- **Enforcement home if changed:** tripwire test (backstop); until then `pre-commit` item 7 as worded.
+
 ## 2026-12-03 — A commit said each fix had a test; two fixes lived where no test reads
 - **What happened:** 3703c5f (PR #17) says its fixes come "each with a test that fails when undone", and its
   failure-log entry says the same. The seventeen changes its mutant run undid, all in the screen models' package,
