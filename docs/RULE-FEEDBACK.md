@@ -27,6 +27,26 @@ its entries on parity copying the reference's defects, the reviewer's checkout c
 stacked PRs closing, invisible characters from an editing tool and the wrong GitHub account all apply
 here and are already wired into the skills.
 
+## 2026-12-03 — Three goldens had no reader, and nothing could see a golden edited by hand
+- **What happened:** a review on 2026-11-18 found `assign_plan.json`, `blueprint_relationship.json` and `diff.json`,
+  and three of `reports.json`'s eleven functions (`coverage_report`, `fleet_age_report`, `item_label`), read by no
+  test. Their phases (3, 4 and 5) weren't built, and only the plan's words ("golden parity") tied a phase to its
+  golden. Since then tests have started to read `diff`, `coverage_report` and `fleet_age_report`; `assign_plan`,
+  `blueprint_relationship` still await their phases, and `ItemLabelParityTests` now reads `item_label`
+  ([PR #80](https://github.com/goetchstone/swiftabapit/pull/80)). No test read a golden's `abapit` pin, and CI has no abapit checkout, so a golden edited by hand under
+  its header would pass. Regenerated that day from abapit at the pin, every file came out byte for byte: none
+  had been edited.
+- **Invariant in force:** #6 (parity is a test). Its home names `ParityTests`; no suite has that name (the parity
+  suites are named for what they port).
+- **Why it didn't hold:** not covered. The invariant holds a ported behaviour to its golden. Nothing held a
+  golden to a test, or to the generator.
+- **Would a rule have caught it?** only if enforced differently: a tripwire that lists every golden with its
+  reader or its phase, and a regeneration that someone other than the author repeats.
+- **Enforcement home if changed:** tripwire test (`GoldenTests`, added with this entry) and skill (`pre-commit`
+  item 8: the regeneration shown in the PR). For `improve-rules`: invariant 6's home should name suites that
+  exist. For the operator: whether CI should regenerate the goldens from abapit at the pin, which would install
+  abapit's Python dependencies in CI.
+
 ## 2026-11-28 — The export denylist read a column's name, not the keys inside its value
 - **What happened:** a review found a sensitive key inside a listed column's object or list value written to the CSV unchecked
   ([failure log](failure-log/2026-11-28-a-listed-column-carried-keys-nobody-listed.md)). The 2026-11-11 entry's "next to hold" lists were

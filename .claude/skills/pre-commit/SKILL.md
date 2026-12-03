@@ -33,6 +33,11 @@ Act on the items your diff touches.
    the difference). A deliberate deviation is recorded in the golden's `abapit` field and listed.
 8. **Regenerated a fixture?** Regenerate it again after an unrelated edit to the generator and check
    nothing moved (SwiftGamGui RULE-FEEDBACK 2026-10-08, seeded data that still moved).
+   A PR that changes `Tests/Fixtures/parity/` or `scripts/gen_fixtures.py` shows in its body the goldens
+   regenerated from abapit at the pin with nothing moved: `../abapit/.venv/bin/python -I -B
+   scripts/gen_fixtures.py --abapit ../abapit`, then `git status --short Tests/Fixtures/parity` printing
+   nothing, run from the main checkout (where `../abapit` resolves), not from a worktree. The reviewer repeats it. CI has no abapit checkout, so a golden edited by hand under its
+   header passes there; `GoldenTests` holds only the header, the pin and each golden's reader.
 
 ## If your diff touches secrets, writes, models, Siri or anything streamed
 9. **One write path (#1)**: a write runs only from a held preview through the `Executor`; nothing but

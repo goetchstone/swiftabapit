@@ -1391,6 +1391,7 @@ Guard shapes before implementing** (SwiftGamGui unattended-workflow rule).
   - make a draft execute;
   - send to a non-allowlisted host.
 - The lid-close test confirms the TTL counts across sleep.
+- `GoldenTests` no longer lists `assign_plan` as awaiting: the planner's parity test reads it.
 - After the operator's per-action yes, assign and unassign on a **throwaway device** succeed live. The
   audit digests match the previews, the activity reaches COMPLETED, and the README rows read
   **confirmed**.
@@ -1425,6 +1426,7 @@ preview, which shows the destination; the reads, `Webhook.asSent` and the URL ma
 
 **Done when** each write is confirmed live on scratch objects, the strict stubs reject every malformed
 body shape, and the AirPlay-security example from Apple's docs produces the platform warning.
+`GoldenTests` no longer lists `blueprint_relationship` as awaiting: the relationship planner's parity test reads it.
 
 ### Phase 6: MDM migration and release
 
