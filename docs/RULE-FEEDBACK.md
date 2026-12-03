@@ -30,9 +30,9 @@ here and are already wired into the skills.
 ## 2026-12-03 — A commit said each fix had a test; two fixes lived where no test reads
 - **What happened:** 3703c5f (PR #17) says its fixes come "each with a test that fails when undone", and its
   failure-log entry says the same. The seventeen changes its mutant run undid, all in the screen models' package,
-  did. Two fixes were one line each in a view, and the app target has no tests. baa84f9 (PR #6, a `fix:`) changed the Devices sort and the Activation Lock
-  holder's words in the app target with no test and no failure-log entry. Both are in
-  failure-log 2026-12-03, "a commit said each fix had a test".
+  did. Two fixes were one line each in a view, and the app target has no tests. baa84f9 (PR #6, a `fix:`)
+  changed the Devices sort and the Activation Lock holder's words in the app target with no test and no
+  failure-log entry. Both are in failure-log 2026-12-03, "a commit said each fix had a test".
 - **Invariant in force:** none numbered: the `post-failure` skill's step 2 (the reproduction becomes the
   regression test) and `pre-commit` item 13 ("fix each real finding with a test").
 - **Why it didn't hold:** not covered as a check. The mutant run listed 17 mutants by name, and nothing compared

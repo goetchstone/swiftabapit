@@ -13,10 +13,16 @@
   entry's Fix field repeated the claim. The local `fix:` hook that asks for an entry did not run for baa84f9: no
   session's project folder was this repository, so its hooks never loaded.
 - **Fix:** this PR. The lock holder's words moved to `DeviceDetailModel.lockHolder` (`DeviceWordsTests`). The
-  Devices list's order has `serialsSortAsTextNotAsNumbers`. The two view-only fixes are held as code by
-  `ViewWiringTests`. Seven mutants, each killed by a named test, are listed in the PR. The 2026-11-12 entry
+  Devices list's default order has `serialsSortAsTextNotAsNumbers`, and the Serial column's header sort
+  (its lexical comparator) is held as code by `ViewWiringTests`, as are the two view-only fixes. One pin ties
+  `saving` being set and cleared to `save()` itself, so a `defer { saving = false }` moved to another function
+  fails it. Nine mutants, each killed by a named test, are listed in the PR. The 2026-11-12 entry
   carries a correction.
 - **Prevention:** `pre-commit` item 13 asks for the test's name beside each fix. `ViewWiringTests` is a pin, not
   a test of behaviour: nothing here presses a button. A view's logic belongs in a screen model, where a test
   reaches it. Whether the Mosyle editor's saving state and Settings' Test results should move there is the
   operator's call: it changes the credential editor.
+- **Known gap, left for later:** a Test still running can write its result after the Mosyle editor closes,
+  because Settings' Test is not disabled while an edit sheet is open and its task writes `testResult` when it
+  finishes. The Apple editor's sheet also doesn't clear `testResult` when it is dismissed. Neither is held by a
+  test yet.

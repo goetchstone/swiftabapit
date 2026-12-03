@@ -19,8 +19,8 @@ struct ViewWiringTests {
     @Test func cancelIsOffWhileAMosyleSaveRuns() throws {
         let code = try Self.code("App/Screens/MosyleOrgEditor.swift")
         #expect(code.contains(#"Button("Cancel"){forget();dismiss()}.disabled(saving)"#))
-        #expect(code.contains("privatefuncsave(){saving=true"))
-        #expect(code.contains("Task{defer{saving=false}"))
+        // One run, so `saving` is set and cleared by `save()` itself, not by another function in the file.
+        #expect(code.contains("privatefuncsave(){saving=trueproblem=nilletdraft=draftletchoice=clientChoiceTask{defer{saving=false}"))
     }
 
     /// PR 17's credential review: a Test's result belongs to the credentials it read, and an edit may have changed them.
@@ -28,5 +28,12 @@ struct ViewWiringTests {
     @Test func aTestResultGoesWhenTheMosyleEditorCloses() throws {
         let code = try Self.code("App/Screens/SettingsView.swift")
         #expect(code.contains(".sheet(item:$editingMosyle,onDismiss:{testResult=[:];"))
+    }
+
+    /// Commit baa84f9: clicking the Serial header sorts as text, so the column carries the lexical comparator. Without it
+    /// the header sorts numerically-aware and disagrees with the list's default order.
+    @Test func theSerialColumnSortsAsText() throws {
+        let code = try Self.code("App/Screens/DevicesView.swift")
+        #expect(code.contains(#"TableColumn("Serial",value:\.serial,comparator:String.StandardComparator.lexical)"#))
     }
 }
