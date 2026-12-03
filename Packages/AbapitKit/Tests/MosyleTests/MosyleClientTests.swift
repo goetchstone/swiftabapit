@@ -53,6 +53,12 @@ struct MosyleClientTests {
     static func devices(_ count: Int, os: String) -> [JSONObject] { (0..<count).map { device("\(os.uppercased())\($0)", os: os) } }
     static func users(_ count: Int) -> [JSONObject] { (0..<count).map { ["iduser": .string("U\($0)"), "name": .string("User \($0)")] } }
 
+    /// The bounds' own numbers (invariant 7; a review).
+    @Test func thePageBoundsAreTheNumbersWritten() {
+        #expect(MosyleClient.defaultPageCap == 200)
+        #expect(MosyleRead.pageSize == 500)
+    }
+
     @Test func aLoginIsSharedAcrossReads() async throws {
         let harness = try await Harness()
         for _ in 0..<3 { try await harness.client.ping() }

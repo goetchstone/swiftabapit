@@ -145,7 +145,7 @@ struct OrgStoreTests {
         try Data("keep".utf8).write(to: outside)
         try FileManager.default.removeItem(at: dir.appending(path: OrgStore.fileName))
         try FileManager.default.createSymbolicLink(at: dir.appending(path: OrgStore.fileName), withDestinationURL: outside)
-        #expect(throws: OrgStore.Failure.self) { try OrgStore.load(from: dir) }
+        #expect(throws: OrgStore.Failure.unreadable(errno: ELOOP)) { try OrgStore.load(from: dir) }
         try store.save(to: dir)
         #expect(try String(contentsOf: outside, encoding: .utf8) == "keep")
         #expect(try OrgStore.load(from: dir).orgs.count == 1)

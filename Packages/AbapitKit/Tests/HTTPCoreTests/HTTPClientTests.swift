@@ -12,6 +12,13 @@ struct HTTPCoreTests {
         func invalidate(rejected: [String: String]) async {}
     }
 
+    /// The bounds' own numbers (invariant 7): every other test reads them by name, so a changed number passed (a review).
+    @Test func theBoundsAreTheNumbersWritten() {
+        #expect(HTTPClient.bodyLimit == 32 * 1024 * 1024)
+        #expect(HTTPClient.attempts == 5)
+        #expect(HTTPClient.longestWait == .seconds(60))
+    }
+
     /// Review H1: every Retry-After a server could send is a wait between zero and the cap, never a trap.
     @Test(arguments: ["1000000000000000000000", "1e400", "-5", "nan", "inf", "-inf", "0x10", "",
                       "Fri, 31 Dec 9999 23:59:59 GMT", "Thu, 01 Jan 1970 00:00:00 GMT", "9223372036854775807"])

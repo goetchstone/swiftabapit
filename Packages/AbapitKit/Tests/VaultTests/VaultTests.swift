@@ -11,6 +11,12 @@ struct VaultTests {
     static let key = VaultItem(org: org, kind: .appleKey)!
     static let token = VaultItem(org: org, kind: .mosyleAccessToken)!
 
+    /// The bounds' own numbers (plan D6, invariant 7; a review).
+    @Test func theBoundsAreTheNumbersWritten() {
+        #expect(Vault.defaultSessionLifetime == .seconds(600))
+        #expect(KeyImport.maximumBytes == 16 * 1024)
+    }
+
     @Test func aSecretNeverPrintsItsBytes() {
         let secret = Secret("hunter2-hunter2")
         #expect(String(describing: secret) == "<secret: 15 bytes>")

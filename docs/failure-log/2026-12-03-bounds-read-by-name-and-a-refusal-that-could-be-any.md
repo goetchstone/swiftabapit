@@ -1,0 +1,7 @@
+# 2026-12-03 — Bounds read by name, and a refusal that could be any refusal
+
+- **Symptom:** a review changed `HTTPClient.bodyLimit` to 32 GiB, both `defaultPageCap` to 200,000, `Vault.defaultSessionLifetime` to 600,000 s and `KeyImport.maximumBytes` to 16 MiB on a copy, and AbapitKit's suite stayed green; `attempts = 50` passed all of AbapitKit and was caught only by AbapitApp's `aFailedAuditReadShowsNoEvents` and `offlineMidSweepStopsAtTheBreaker`. `O_NOFOLLOW` removed from `OrgStore.load` passed every test.
+- **Cause:** each test took the bound from the constant or passed its own literal, so the mechanism was tested and the number was not. The link test asserted `throws: OrgStore.Failure.self`, and a followed link to a non-org file throws `.notAnOrgFile`, also a `Failure`.
+- **Why not caught:** no hand mutant changed a bound's number; the PR that added the `O_NOFOLLOW` check ran its "dropped" mutant on `KeyImport.read` only, which was true for the site it mutated; `RouteTests`' anchor text `attempts = 5` is a prefix of `attempts = 50`.
+- **Fix:** tests only. `theBoundsAreTheNumbersWritten` (HTTPCoreTests, VaultTests), `thePageBoundsAreTheNumbersWritten` (AppleClientTests, MosyleClientTests), and the link test expects `.unreadable(errno: ELOOP)`. No constant changed.
+- **Prevention:** each number and the link refusal has an assertion that fails when it changes (mutants in the PR). Nothing yet for the general shape: a test that reads the value it is meant to hold.
