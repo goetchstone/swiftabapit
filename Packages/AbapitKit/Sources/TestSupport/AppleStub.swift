@@ -173,12 +173,16 @@ public final class AppleStub: Transport, Sendable {
         let method = request.httpMethod ?? "GET"
         let path = url.path(percentEncoded: false)
         state.withLock { $0.requests.append("\(method) \(host.rawValue)\(path)\(url.query(percentEncoded: true).map { "?\($0)" } ?? "")") }
-        let (status, headers, body): (Int, [String: String], Data)
+        let status: Int, headers: [String: String]
+        var body: Data
         switch (host, method, path) {
         case (.appleAccount, "POST", "/auth/oauth2/token"):
             (status, headers, body) = token(request)
         case (.appleBusiness, "GET", _), (.appleSchool, "GET", _):
-            (status, headers, body) = try resource(request, host: host, url: url)
+            var scripted = false
+            (status, headers, body) = try resource(request, host: host, url: url, scripted: &scripted)
+            // A 200 the stub built answers a sparse fieldset as Apple's contract describes it; a body a test queued is sent as given.
+            if status == 200, !scripted { body = Self.sparse(body, Self.query(url)) }
         default:
             throw StubFailure.unhandled("\(method) \(host.rawValue)\(path)")
         }
@@ -235,7 +239,7 @@ public final class AppleStub: Transport, Sendable {
 
     private static let business: APIHost = .appleBusiness
 
-    private func resource(_ request: URLRequest, host: APIHost, url: URL) throws -> (Int, [String: String], Data) {
+    private func resource(_ request: URLRequest, host: APIHost, url: URL, scripted: inout Bool) throws -> (Int, [String: String], Data) {
         let path = url.path(percentEncoded: false)
         let scope = host == .appleBusiness ? "business" : "school"
         // The bearer: issued here, unexpired, for this host's scope.
@@ -256,7 +260,10 @@ public final class AppleStub: Transport, Sendable {
             let item = state.queued.remove(at: index)
             return (item.status, item.headers, item.body)
         }) {
-            if let body = queued.2 { return (queued.0, queued.1, body) }
+            if let body = queued.2 {
+                scripted = true
+                return (queued.0, queued.1, body)
+            }
             let (status, headers, body) = Self.error(queued.0, "QUEUED", "Queued failure", "A failure the test queued.")
             return (status, queued.1.merging(headers) { a, _ in a }, body)
         }
@@ -400,6 +407,34 @@ public final class AppleStub: Transport, Sendable {
         default:
             throw StubFailure.unhandled("GET \(path)")
         }
+    }
+
+    /// A response cut to the `fields[<type>]` the request named: in each resource of that type, in `data` and in `included`,
+    /// only the attributes listed stay; relationships and every other type are left alone. Contracts/apple/business-2.8.json
+    /// describes the parameter as "The fields to return for the resource." (the single `mdmServers/{id}` read, line 3926) and
+    /// "The fields to return for included related types." (the list's, line 3643). It says nothing more: whether a name that
+    /// is a relationship (`devices`) keeps it, and what Apple does with a list naming no attribute, are not stated, so this
+    /// leaves relationships alone and cuts nothing for a type with no `fields` (assumed, check live).
+    public static func sparse(_ body: Data, _ query: [String: String]) -> Data {
+        let lists = query.compactMap { name, value -> (String, Set<String>)? in
+            guard name.hasPrefix("fields["), name.hasSuffix("]") else { return nil }
+            return (String(name.dropFirst(7).dropLast()), Set(value.split(separator: ",").map(String.init)))
+        }
+        guard !lists.isEmpty, var root = JSONValue.parse(String(decoding: body, as: UTF8.self))?.object else { return body }
+        let kept = Dictionary(uniqueKeysWithValues: lists)
+        func cut(_ resource: JSONValue) -> JSONValue {
+            guard var object = resource.object, let type = object["type"]?.string, let names = kept[type],
+                  let attributes = object["attributes"]?.object else { return resource }
+            var trimmed = JSONObject()
+            for member in attributes where names.contains(member.key) { trimmed[member.key] = member.value }
+            object["attributes"] = .object(trimmed)
+            return .object(object)
+        }
+        for key in ["data", "included"] {
+            guard let value = root[key] else { continue }
+            if let items = value.array { root[key] = .array(items.map(cut)) } else { root[key] = cut(value) }
+        }
+        return json(root)
     }
 
     private func forbidden(_ path: String) -> Bool { state.withLock { $0.forbiddenPaths.contains { path.hasPrefix($0) } } }

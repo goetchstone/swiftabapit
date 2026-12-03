@@ -33,6 +33,30 @@ struct AppleStubTests {
         if scope == .business { #expect(Set(AppleStub.parameters.keys) == Set(gets.compactMap { $0["path"] as? String })) }
     }
 
+    /// A sparse fieldset, as Contracts/apple/business-2.8.json describes `fields[<type>]` ("The fields to return for the
+    /// resource.", `/v1/mdmServers/{id}`): the resources of that type keep only the attributes named, in `data` and in
+    /// `included`; relationships and other types stay whole; no `fields` cuts nothing. A body a test queued is sent as given.
+    @Test func aSparseFieldsetCutsTheAttributes() async throws {
+        let body = Data(#"""
+            {"data":[{"type":"mdmServers","id":"S1","attributes":{"serverName":"A","status":"ACTIVE","deviceCount":2},"relationships":{"devices":{"data":[]}}}],
+             "included":[{"type":"orgDevices","id":"D1","attributes":{"color":"BLACK","status":"ASSIGNED"}}]}
+            """#.utf8)
+        let cut = try #require(JSONValue.parse(String(decoding: AppleStub.sparse(body, ["fields[mdmServers]": "serverName,status"]), as: UTF8.self)))
+        let service = try #require(cut["data"]?.array?.first)
+        #expect(service["attributes"]?.object?.keys == ["serverName", "status"])
+        #expect(service["relationships"]?["devices"] != nil)
+        #expect(cut["included"]?.array?.first?["attributes"]?.object?.keys == ["color", "status"])
+        #expect(AppleStub.sparse(body, [:]) == body && AppleStub.sparse(body, ["limit": "5"]) == body)
+
+        // Through the stub: a read naming fields gets those; a read of the same service without gets the stub's default.
+        let harness = try await Harness()
+        harness.stub.add(services: [Harness.service("SVC1", name: "Mosyle")])
+        var asked: [String] = []
+        for try await page in harness.client.services() { asked += page.items.flatMap { $0.resource.attributes.keys } }
+        #expect(!asked.contains("deviceCount"), "\(asked)")
+        #expect(Set(asked) == ["serverName", "serverType", "status", "lastConnectedDateTime"], "\(asked)")
+    }
+
     /// What the contract says only in prose, written out in the stub as its text says it: the values a parameter with no
     /// `allowedValues` lists ("Possible values: A, B, and C": the device filters, 2.7), and the parameters it describes as
     /// a "date and time". School's are Business's where it has the endpoint.
