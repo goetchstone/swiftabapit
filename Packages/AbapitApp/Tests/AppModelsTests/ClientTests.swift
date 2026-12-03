@@ -164,6 +164,16 @@ struct ClientReviewTests {
         #expect(try String(contentsOf: file, encoding: .utf8) == "not an org file")
     }
 
+    /// A launch with no orgs.json writes none: only a store grouped from a file's orgs is saved. `migrated = true` in
+    /// `OrgStore.init` passed every test once the save moved inside the successful read.
+    @Test func aLaunchWithNoOrgFileWritesNone() throws {
+        let dir = try Self.folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let orgs = Self.model(dir)
+        #expect(orgs.problem == nil && orgs.store.orgs.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: dir.appending(path: OrgStore.fileName).path))
+    }
+
     /// Finding 3: a move and a rename each reach the file, and the next launch reads them back.
     @Test func aMoveAndARenameEachReachTheFile() throws {
         let dir = try Self.folder()
