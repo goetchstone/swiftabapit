@@ -115,6 +115,8 @@ mutant manifests).
   the tokenizing import scan.
 - failure-log 2026-10-16, "the gate looked for what it could not see" (Phase 1b review H3, M1 and LOW, and a
   pipe that hid every `nm` hit): this runbook's gotchas.
+- failure-log 2026-10-17, "four routes around the screen models' package boundary" (the integration review of
+  `f6253b7`): raw memory, a manifest that reads its environment, build settings, an unapplied `send`, the import list.
 - failure-log 2026-12-03, "the text check skipped what it could not read": a file that isn't UTF-8 now fails
   `check_text.py` (a real PNG, by name and signature together, is the one skip), and CI's tracked-secret grep and `.gitignore` name the same wider set of key and secret files.
 - failure-log 2026-12-03, "a commit said each fix had a test": `ViewWiringTests`, the
