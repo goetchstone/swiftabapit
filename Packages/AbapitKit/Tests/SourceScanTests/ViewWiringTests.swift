@@ -24,14 +24,17 @@ struct ViewWiringTests {
     }
 
     /// PR 17's credential review, and failure-log 2026-12-04: a Test's result belongs to the credentials it read. `OrgsModel`
-    /// holds it and forgets it when a save or a removal of its org ends (`TestResultTests`); the view keeps no copy of its
-    /// own, and each Test takes its org's epoch before it reads, so an answer read with the old credentials is dropped.
+    /// runs the Test, holds its result and forgets it when a save or a removal of its org ends (`TestResultTests`). The view
+    /// only starts it and shows what the model holds: no result kept in the view's own state, whatever its name, and no
+    /// result written from here.
     @Test func settingsTestResultsLiveInTheOrgsModel() throws {
         let code = try Self.code("App/Screens/SettingsView.swift")
-        #expect(!code.contains("@Stateprivatevartest"), "a view-only copy of the Test result")
-        #expect(code.components(separatedBy: "letepoch=orgs.testEpoch(for:profile.id)").count - 1 == 2)
-        #expect(code.components(separatedBy: "orgs.record(test:").count - 1 == 4)
+        #expect(code.range(of: #"@State(private)?var\w+:\[String:String\]"#, options: .regularExpression) == nil,
+                "a view-only dictionary of results")
+        #expect(!code.contains("orgs.record(test:") && !code.contains("testEpoch("), "a result written from the view")
+        #expect(code.components(separatedBy: "awaitorgs.test(profile)").count - 1 == 1)
         #expect(code.components(separatedBy: "orgs.testResults[profile.id]").count - 1 == 2)
+        #expect(code.components(separatedBy: #"Button("Test"){test(profile)}"#).count - 1 == 2)
     }
 
     /// Commit baa84f9: clicking the Serial header sorts as text, so the column carries the lexical comparator. Without it

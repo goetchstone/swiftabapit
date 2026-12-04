@@ -545,8 +545,10 @@ struct TestResultTests {
         #expect(world.orgs.testResults["m"] == nil)
     }
 
-    /// A refused credential write takes the stored set with it (PR 17's review): "Connected" was said with that set, so it
-    /// goes, for a Mosyle set and for an Apple key.
+    /// A credential write the Keychain refuses forgets the result, for a Mosyle set and for an Apple key. A refused Mosyle set
+    /// takes the stored set with it (PR 17's review). The memory store keeps the old Apple key when it refuses; the real
+    /// store keeps it on some refusals and has already deleted it on a refused add (`KeychainStore.storeKey`), so the result
+    /// was read with a key that may be gone.
     @Test func aCredentialWriteTheKeychainRefusesForgetsTheResult() async throws {
         let world = try await World.make(mosyle: true)
         Self.said(world, "b")
@@ -615,5 +617,91 @@ struct TestResultTests {
         try await world.orgs.remove("b", deleteSecrets: true)
         world.orgs.record(test: "Connected", for: "a", since: before)
         #expect(world.orgs.testResults["a"] == "Connected")
+    }
+
+    /// The review's sequence: the org on screen has a token in memory, an edit's key write is refused, and the key is gone,
+    /// as the real Keychain leaves it after a refused add (it deletes the old key first). The shared client still reads
+    /// with its token; Test reads with a new client made from what is stored, so it never says "Connected" then.
+    @Test func anAppleTestAfterARefusedKeyWriteNeverSaysConnected() async throws {
+        let world = try await World.make()
+        let a = try #require(world.orgs.store["a"])
+        try await #require(world.orgs.appleClient).ping()
+        world.store.failNext(.storeKey, with: errSecUserCanceled)
+        await #expect(throws: OrgsModel.SaveFailure.self) {
+            try await world.orgs.save(OrgDraft(a), key: World.imported(P256.Signing.PrivateKey()), editing: "a")
+        }
+        try await world.vault.remove(org: "a")
+        try await #require(world.orgs.appleClient).ping()
+        await world.orgs.test(try #require(world.orgs.store["a"]))
+        let said = try #require(world.orgs.testResults["a"])
+        #expect(!said.hasPrefix("Connected"), "\(said)")
+    }
+
+    /// What Test reads is what it records, for an Apple org and a Mosyle org.
+    @Test func aTestRecordsWhatItRead() async throws {
+        let world = try await World.make(mosyle: true)
+        await world.orgs.test(try #require(world.orgs.store["b"]))
+        await world.orgs.test(try #require(world.orgs.store["m"]))
+        #expect(world.orgs.testResults["b"] == "Connected: the key, the account and the network work.")
+        #expect(world.orgs.testResults["m"]?.hasPrefix("Connected: the token, the admin account and the network work.") == true)
+    }
+
+    /// An Apple save refused before its id is reserved (an incomplete draft) forgets the result too.
+    @Test func anAppleSaveRefusedByItsFirstChecksForgetsTheResult() async throws {
+        let world = try await World.make()
+        Self.said(world, "b")
+        var draft = OrgDraft(world.orgs.store["b"]!)
+        draft.keyID = ""
+        await #expect(throws: OrgsModel.SaveFailure.self) { try await world.orgs.save(draft, key: nil, editing: "b") }
+        #expect(world.orgs.testResults["b"] == nil)
+    }
+
+    /// The Apple half of `aTestThatStartedDuringASaveIsDropped`: a Test that started while an edit's key was being stored is
+    /// dropped.
+    @Test func anAppleTestThatStartedDuringAKeyWriteIsDropped() async throws {
+        let world = try await World.make()
+        world.keychain.holdNextKey()
+        let saving = Task {
+            try await world.orgs.save(OrgDraft(world.orgs.store["b"]!), key: World.imported(P256.Signing.PrivateKey()), editing: "b")
+        }
+        await eventually("the edit inside its key write") { world.keychain.keysWaiting == 1 }
+        let during = world.orgs.testEpoch(for: "b")
+        world.keychain.releaseKeyHold()
+        _ = try await saving.value
+        world.orgs.record(test: "Connected", for: "b", since: during)
+        #expect(world.orgs.testResults["b"] == nil)
+    }
+
+    /// A Test reading while its Apple org is saved records nothing; the next one does.
+    @Test func anAppleTestInFlightAcrossASaveIsDropped() async throws {
+        let world = try await World.make()
+        let gate = try #require(world.gates["b"])
+        gate.hold("test") { _ in true }
+        let testing = Task { await world.orgs.test(try #require(world.orgs.store["b"])) }
+        await eventually("the Test at the gate") { gate.held == 1 }
+        var draft = OrgDraft(world.orgs.store["b"]!)
+        draft.name = "Renamed"
+        try await world.orgs.save(draft, key: nil, editing: "b")
+        gate.release("test")
+        _ = await testing.result
+        #expect(world.orgs.testResults["b"] == nil)
+        await world.orgs.test(try #require(world.orgs.store["b"]))
+        #expect(world.orgs.testResults["b"]?.hasPrefix("Connected") == true)
+    }
+
+    /// A Test reading while its Mosyle org is saved records nothing; the next one does.
+    @Test func aMosyleTestInFlightAcrossASaveIsDropped() async throws {
+        let world = try await World.make(mosyle: true)
+        func asked() -> Int { world.mosyleStub.requests.filter { $0.contains("/v1/devices") }.count }
+        let before = asked()
+        world.mosyleStub.holdNext(1, to: "/v1/devices")
+        let testing = Task { await world.orgs.test(try #require(world.orgs.store["m"])) }
+        await eventually("the Test's page held") { asked() == before + 1 }
+        try await world.orgs.saveMosyle(MosyleDraft(name: "Renamed", editing: try #require(world.orgs.store["m"])), editing: "m")
+        world.mosyleStub.release()
+        _ = await testing.result
+        #expect(world.orgs.testResults["m"] == nil)
+        await world.orgs.test(try #require(world.orgs.store["m"]))
+        #expect(world.orgs.testResults["m"]?.hasPrefix("Connected") == true)
     }
 }

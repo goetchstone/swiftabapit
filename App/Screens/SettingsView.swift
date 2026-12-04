@@ -313,7 +313,7 @@ struct SettingsView: View {
             LabeledContent("Credentials", value: "In this Mac's Keychain")
             HStack {
                 if profile.id != orgs.active?.id { Button("Make Active") { orgs.select(profile.id) } }
-                Button("Test") { testMosyle(profile) }.disabled(working != nil)
+                Button("Test") { test(profile) }.disabled(working != nil)
                     .help("Logs in afresh with the stored credentials and reads one page of Macs: proves the token, the admin account and the network")
                 Spacer()
                 Button("Edit…") { editingMosyle = .edit(profile) }
@@ -401,34 +401,16 @@ struct SettingsView: View {
         }
     }
 
-    private func testMosyle(_ profile: OrgProfile) {
-        guard let client = orgs.mosyleClient(for: profile) else { return }
-        working = profile.id
-        // Taken before the read: an answer read before a save or a removal of this org ended is dropped.
-        let epoch = orgs.testEpoch(for: profile.id)
-        Task {
-            defer { working = nil }
-            orgs.record(test: await OrgsModel.testMosyle(client), for: profile.id, since: epoch)
-        }
-    }
-
     static func stored(_ profile: OrgProfile) -> [ProbeResult] {
         AppleSection.allCases.compactMap { section in profile.capabilities[section.rawValue].map { ProbeResult(section: section, status: $0) } }
     }
 
+    /// Settings' Test of an Apple or a Mosyle org: `OrgsModel.test(_:)` reads with a new client and records the result.
     private func test(_ profile: OrgProfile) {
-        // Taken before the read: an answer read before a save or a removal of this org ended is dropped.
-        let epoch = orgs.testEpoch(for: profile.id)
-        guard let client = orgs.client(for: profile) else { orgs.record(test: profile.problem, for: profile.id, since: epoch); return }
         working = profile.id
         Task {
             defer { working = nil }
-            do {
-                try await client.ping()
-                orgs.record(test: "Connected: the key, the account and the network work.", for: profile.id, since: epoch)
-            } catch {
-                orgs.record(test: DevicesModel.message(error), for: profile.id, since: epoch)
-            }
+            await orgs.test(profile)
         }
     }
 

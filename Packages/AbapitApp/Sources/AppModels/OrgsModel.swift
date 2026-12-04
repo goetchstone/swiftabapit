@@ -886,6 +886,31 @@ public final class OrgsModel {
         testResults[id] = text
     }
 
+    /// Settings' Test of `profile`, recorded in `testResults`. It takes the org's epoch before it reads, so an answer read
+    /// before a save or a removal of the org ended is dropped. Each Test reads with a new client made from what the Keychain
+    /// holds now (`mosyleClient(for:)`, and `makeClient` for an Apple org, the active one included): the shared client keeps
+    /// its token in memory, so after a refused key write had taken the stored key, Test on the org on screen still said
+    /// "Connected".
+    public func test(_ profile: OrgProfile) async {
+        let epoch = testEpoch(for: profile.id)
+        if profile.provider == .known(.mosyle) {
+            guard let client = mosyleClient(for: profile) else { return }
+            record(test: await Self.testMosyle(client), for: profile.id, since: epoch)
+            return
+        }
+        guard let account = TokenBroker.Account(profile) else {
+            record(test: profile.problem, for: profile.id, since: epoch)
+            return
+        }
+        let client = makeClient(account, nil)
+        do {
+            try await client.ping()
+            record(test: "Connected: the key, the account and the network work.", for: profile.id, since: epoch)
+        } catch {
+            record(test: Self.message(error), for: profile.id, since: epoch)
+        }
+    }
+
     private func forgetTest(for id: String) {
         testResults[id] = nil
         testEpochs[id, default: 0] += 1
