@@ -501,6 +501,8 @@ public final class OrgsModel {
     /// - An org on screen reads again: an Add that becomes the active org, or an edit with new credentials.
     @discardableResult
     public func saveMosyle(_ draft: MosyleDraft, editing id: String?, client choice: ClientChoice? = nil) async throws(SaveFailure) -> OrgProfile {
+        // However it ends, saved, refused or failed part-way: what a Test said about this org was read with what it replaces.
+        defer { if let id { forgetTest(for: id) } }
         if let why = cannotPersist { throw .refused(why) }
         guard draft.base?.id == id else { throw .refused("This editor was opened for another organization: close it and open it again.") }
         guard id == nil || choice == nil else { throw .refused(Self.editMoves) }
@@ -651,6 +653,8 @@ public final class OrgsModel {
     /// does, and is refused with no answer while some client has room for an Apple org.
     @discardableResult
     public func save(_ draft: OrgDraft, key: ImportedKey?, editing id: String?, client choice: ClientChoice? = nil) async throws(SaveFailure) -> OrgProfile {
+        // However it ends, saved, refused or failed part-way: what a Test said about this org was read with what it replaces.
+        defer { if let id { forgetTest(for: id) } }
         if let why = cannotPersist { throw .refused(why) }
         guard draft.isComplete else { throw .refused("A name, a client ID and a key ID are needed.") }
         guard id == nil || choice == nil else { throw .refused(Self.editMoves) }
@@ -771,6 +775,8 @@ public final class OrgsModel {
     /// can't be deleted (a file a newer version wrote, one that won't open) refuses the removal and leaves the org, its key
     /// and its history as they were.
     public func remove(_ id: String, deleteSecrets: Bool, deleteHistory: Bool = false) async throws {
+        // However it ends: a removal refused part-way may have taken the credentials a Test read with.
+        defer { forgetTest(for: id) }
         // First: the history's deletion can't be undone either.
         if let why = cannotPersist { throw SaveFailure.refused(why) }
         // A write for this history in flight (a snapshot past its last check, an import into another org of the client) could land
@@ -860,6 +866,54 @@ public final class OrgsModel {
         reservedIDs.append(id)
         defer { if let index = reservedIDs.firstIndex(of: id) { reservedIDs.remove(at: index) } }
         try await vault.remove(org: id)
+    }
+
+    /// What Settings' Test last said about each org, by id. A result belongs to the credentials it read: every save of that
+    /// org (refused or failed part-way included) and every removal forget it when they end, and a Test that was still
+    /// reading then is never recorded. Kept here, not in the view, so it doesn't depend on how a sheet closes and a test
+    /// can hold it (failure-log 2026-12-04, "a Test result outlived the account it tested").
+    public private(set) var testResults: [String: String] = [:]
+    /// How often each org's Test result was forgotten. A Test takes it before it reads (`testEpoch(for:)`) and hands it back
+    /// with its answer (`record(test:for:since:)`): an answer read before a save or a removal ended is dropped.
+    @ObservationIgnored private var testEpochs: [String: Int] = [:]
+
+    /// What a Test of org `id` takes before it reads.
+    public func testEpoch(for id: String) -> Int { testEpochs[id, default: 0] }
+
+    /// What a Test of org `id` said, unless that org was saved or removed since the Test took `epoch`.
+    public func record(test text: String?, for id: String, since epoch: Int) {
+        guard testEpochs[id, default: 0] == epoch else { return }
+        testResults[id] = text
+    }
+
+    /// Settings' Test of `profile`, recorded in `testResults`. It takes the org's epoch before it reads, so an answer read
+    /// before a save or a removal of the org ended is dropped. Each Test reads with a new client made from what the Keychain
+    /// holds now (`mosyleClient(for:)`, and `makeClient` for an Apple org, the active one included): the shared client keeps
+    /// its token in memory, so after a refused key write had taken the stored key, Test on the org on screen still said
+    /// "Connected".
+    public func test(_ profile: OrgProfile) async {
+        let epoch = testEpoch(for: profile.id)
+        if profile.provider == .known(.mosyle) {
+            guard let client = mosyleClient(for: profile) else { return }
+            record(test: await Self.testMosyle(client), for: profile.id, since: epoch)
+            return
+        }
+        guard let account = TokenBroker.Account(profile) else {
+            record(test: profile.problem, for: profile.id, since: epoch)
+            return
+        }
+        let client = makeClient(account, nil)
+        do {
+            try await client.ping()
+            record(test: "Connected: the key, the account and the network work.", for: profile.id, since: epoch)
+        } catch {
+            record(test: Self.message(error), for: profile.id, since: epoch)
+        }
+    }
+
+    private func forgetTest(for id: String) {
+        testResults[id] = nil
+        testEpochs[id, default: 0] += 1
     }
 
     /// What Settings → Permissions found, kept so sections show locked without probing again. `probed` is the

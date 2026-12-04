@@ -23,11 +23,18 @@ struct ViewWiringTests {
         #expect(code.contains("privatefuncsave(){saving=trueproblem=nilletdraft=draftletchoice=clientChoiceTask{defer{saving=false}"))
     }
 
-    /// PR 17's credential review: a Test's result belongs to the credentials it read, and an edit may have changed them.
-    /// So every result goes when the Mosyle editor closes.
-    @Test func aTestResultGoesWhenTheMosyleEditorCloses() throws {
+    /// PR 17's credential review, and failure-log 2026-12-04: a Test's result belongs to the credentials it read. `OrgsModel`
+    /// runs the Test, holds its result and forgets it when a save or a removal of its org ends (`TestResultTests`). The view
+    /// only starts it and shows what the model holds: no result kept in the view's own state, whatever its name, and no
+    /// result written from here.
+    @Test func settingsTestResultsLiveInTheOrgsModel() throws {
         let code = try Self.code("App/Screens/SettingsView.swift")
-        #expect(code.contains(".sheet(item:$editingMosyle,onDismiss:{testResult=[:];"))
+        #expect(code.range(of: #"@State(private)?var\w+:\[String:String\]"#, options: .regularExpression) == nil,
+                "a view-only dictionary of results")
+        #expect(!code.contains("orgs.record(test:") && !code.contains("testEpoch("), "a result written from the view")
+        #expect(code.components(separatedBy: "awaitorgs.test(profile)").count - 1 == 1)
+        #expect(code.components(separatedBy: "orgs.testResults[profile.id]").count - 1 == 2)
+        #expect(code.components(separatedBy: #"Button("Test"){test(profile)}"#).count - 1 == 2)
     }
 
     /// Commit baa84f9: clicking the Serial header sorts as text, so the column carries the lexical comparator. Without it

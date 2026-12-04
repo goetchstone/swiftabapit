@@ -26,3 +26,4 @@
   because Settings' Test is not disabled while an edit sheet is open and its task writes `testResult` when it
   finishes. The Apple editor's sheet also doesn't clear `testResult` when it is dismissed. Neither is held by a
   test yet.
+- **Closed 2026-12-04:** see "a Test result outlived the account it tested" (failure-log 2026-12-04).

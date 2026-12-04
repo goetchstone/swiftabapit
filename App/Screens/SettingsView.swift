@@ -26,7 +26,6 @@ struct SettingsView: View {
     @State private var removalSnapshots: Int?
     /// The org the removal question was last asked about: a count that comes back for another is dropped.
     @State private var asking: String?
-    @State private var testResult: [String: String] = [:]
     @State private var working: String?
     @State private var problem: String?
     @State private var acceptance: String?
@@ -122,7 +121,7 @@ struct SettingsView: View {
                             Button("Remove…", role: .destructive) { askToRemove(profile) }
                         }
                         if working == profile.id { ProgressView().controlSize(.small) }
-                        if let result = testResult[profile.id] { Text(result).textSelection(.enabled) }
+                        if let result = orgs.testResults[profile.id] { Text(result).textSelection(.enabled) }
                         #if DEBUG
                         Button("Run Acceptance Pass") { accept(profile) }.disabled(working != nil)
                             .help("Every read this version makes; reports counts and unknown field names, never data (plan §7)")
@@ -167,8 +166,8 @@ struct SettingsView: View {
             #endif
         }
         .sheet(item: $editing, onDismiss: { Task { await loadOrphans() } }) { mode in OrgEditor(mode: mode, orgs: orgs) }
-        // A Test's result belongs to the credentials it read: an edit may have changed them.
-        .sheet(item: $editingMosyle, onDismiss: { testResult = [:]; Task { await loadOrphans() } }) { mode in
+        // A Test's result belongs to the credentials it read: `OrgsModel` forgets it when a save or a removal of its org ends.
+        .sheet(item: $editingMosyle, onDismiss: { Task { await loadOrphans() } }) { mode in
             MosyleOrgEditor(editing: { if case .edit(let profile) = mode { profile } else { nil } }(), orgs: orgs)
         }
         .sheet(isPresented: Binding(get: { acceptance != nil }, set: { if !$0 { acceptance = nil } })) {
@@ -314,14 +313,14 @@ struct SettingsView: View {
             LabeledContent("Credentials", value: "In this Mac's Keychain")
             HStack {
                 if profile.id != orgs.active?.id { Button("Make Active") { orgs.select(profile.id) } }
-                Button("Test") { testMosyle(profile) }.disabled(working != nil)
+                Button("Test") { test(profile) }.disabled(working != nil)
                     .help("Logs in afresh with the stored credentials and reads one page of Macs: proves the token, the admin account and the network")
                 Spacer()
                 Button("Edit…") { editingMosyle = .edit(profile) }
                 Button("Remove…", role: .destructive) { askToRemove(profile) }
             }
             if working == profile.id { ProgressView().controlSize(.small) }
-            if let result = testResult[profile.id] { Text(result).textSelection(.enabled) }
+            if let result = orgs.testResults[profile.id] { Text(result).textSelection(.enabled) }
         }
         clientSection(profile)
     }
@@ -402,30 +401,16 @@ struct SettingsView: View {
         }
     }
 
-    private func testMosyle(_ profile: OrgProfile) {
-        guard let client = orgs.mosyleClient(for: profile) else { return }
-        working = profile.id
-        Task {
-            defer { working = nil }
-            testResult[profile.id] = await OrgsModel.testMosyle(client)
-        }
-    }
-
     static func stored(_ profile: OrgProfile) -> [ProbeResult] {
         AppleSection.allCases.compactMap { section in profile.capabilities[section.rawValue].map { ProbeResult(section: section, status: $0) } }
     }
 
+    /// Settings' Test of an Apple or a Mosyle org: `OrgsModel.test(_:)` reads with a new client and records the result.
     private func test(_ profile: OrgProfile) {
-        guard let client = orgs.client(for: profile) else { testResult[profile.id] = profile.problem; return }
         working = profile.id
         Task {
             defer { working = nil }
-            do {
-                try await client.ping()
-                testResult[profile.id] = "Connected: the key, the account and the network work."
-            } catch {
-                testResult[profile.id] = DevicesModel.message(error)
-            }
+            await orgs.test(profile)
         }
     }
 

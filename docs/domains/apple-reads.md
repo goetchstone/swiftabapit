@@ -67,7 +67,11 @@ org editor's save).
   after the loop as the client does.
 - **What an await learned is saved for what it was read for**: a load records its rate for the org it captured,
   and only while its token holds; a permissions check passes the profile it probed (`record(_:probed:)`), and its
-  results are dropped if the org was edited to another account meanwhile.
+  results are dropped if the org was edited to another account meanwhile. Settings' Test result, Apple's and Mosyle's,
+  lives in `OrgsModel.testResults`. A save of that org, refused or failed part-way included, and its removal forget
+  it when they end. `OrgsModel.test(_:)` records with the `testEpoch(for:)` it took before reading, so an answer read
+  before then is dropped. It reads with a new client made from what is stored, never the active org's shared one
+  (failure-log 2026-12-04, "a Test result outlived the account it tested").
 - **A device is "unassigned" only when every service's device list was read whole.** A 403 on `mdmServers`, one
   service's failing list or a list cut at the page cap makes the rest "Unknown", with a note; the devices still
   load (Phase 1b review M3).
