@@ -1,0 +1,7 @@
+# 2026-12-04 — A merge cancelled the run of the merge before it
+
+- **Symptom:** a review on 2026-11-18 found three cancelled push runs on main: 43049497373 (7ff5744), 41039738737 (5cc4368) and 39048809382 (0aabd2b), each cancelled by the next merge seconds later. Four more since: 45540517273 (c44d012, 2026-11-25), 45640168630 (7994f9c, 2026-11-25), 45654450871 (2e544af, 2026-11-25) and 47175401122 (6373264, 2026-12-03).
+- **Cause:** `ci.yml` put every push to main in one concurrency group (`ci-${{ github.ref }}`) with `cancel-in-progress: true`, so a merge cancelled the run of the merge before it.
+- **Why not caught:** each next run passed, and nothing reads the runs list. Required checks are not strict, so a merge whose base moved after its pull request's CI ran is tested as merged only by that push run.
+- **Fix:** a push to main now gets the group `ci-<run id>`, so no run is cancelled or queued behind another. A pull request keeps its group, so a newer push still replaces its older run.
+- **Prevention:** `WorkflowTests.pushesToMainDoNotShareAConcurrencyGroup` reads `ci.yml` without comments and requires the exact group line and `cancel-in-progress: true` under the top-level `concurrency:`. The check on the runs list: `gh api 'repos/goetchstone/swiftabapit/actions/workflows/ci.yml/runs?event=push&branch=main&per_page=30' --jq '.workflow_runs[] | select(.conclusion=="cancelled") | .id'` prints nothing for runs after this merge.
