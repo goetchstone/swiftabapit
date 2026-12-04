@@ -99,6 +99,7 @@
      }
     }
    ],
+   "discussion": "This endpoint requires the built-in device management service to be turned on for the organization. If you need to manage apps without the built-in device management, use the API instead.",
    "examples": [
     "response"
    ]
@@ -202,6 +203,7 @@
      }
     }
    ],
+   "discussion": "This endpoint requires the built-in device management service to be turned on for the organization. If you need to manage apps without the built-in device management, use the API instead.",
    "examples": [
     "response"
    ]
@@ -728,6 +730,7 @@
      }
     }
    ],
+   "discussion": "Any invalid resource IDs will be dropped from the request during Blueprint creation.",
    "examples": [
     "response"
    ]
@@ -1116,6 +1119,7 @@
      }
     }
    ],
+   "discussion": "Only the fields included in the request are updated. Any omitted fields retain their existing values. Any invalid resource IDs will be dropped from the request during Blueprint update.",
    "examples": [
     "response"
    ]
@@ -3003,6 +3007,7 @@
      }
     }
    ],
+   "discussion": "This API will return null for customSettingsValues for all configuration types, including of type CUSTOM_SETTING. To get the customSettingsValues for CUSTOM_SETTING Configurations, see .",
    "examples": []
   },
   {
@@ -3096,6 +3101,7 @@
      }
     }
    ],
+   "discussion": "Only Configurations with type CUSTOM_SETTING can be created with the API. configurationProfile is required. filename is optional \u2014 if omitted, a default filename is generated from the Configuration ID. configuredForPlatforms is optional \u2014 if omitted, supported platforms are auto-detected from the payload content in the Configuration profile. The profile must be compatible with the resolved platforms.",
    "examples": [
     "request",
     "response"
@@ -3289,6 +3295,7 @@
      }
     }
    ],
+   "discussion": "Use this API to retrieve the customSettingsValues for a CUSTOM_SETTING Configuration.",
    "examples": [
     "response"
    ]
@@ -3404,6 +3411,7 @@
      }
     }
    ],
+   "discussion": "Only Configurations with type CUSTOM_SETTING can be updated via the API. If a filename is provided, it must end in .mobileconfig. A provided configurationProfile is validated and must be compatible with the resolved configuredForPlatforms (either from the request or the existing value on the Configuration). Only the fields included in the request are updated. One of name, configuredForPlatforms, configurationProfile, or filename must be included, and any omitted fields retain their existing values.",
    "examples": [
     "request",
     "response"
@@ -3800,6 +3808,7 @@
      }
     }
    ],
+   "discussion": "The serverName and serverCertificate attributes are required.",
    "examples": [
     "request",
     "response"
@@ -3883,6 +3892,7 @@
      }
     }
    ],
+   "discussion": "A device management service that has devices assigned to it can\u2019t be deleted. Unassign all devices before deleting.",
    "examples": []
   },
   {
@@ -4103,6 +4113,7 @@
      }
     }
    ],
+   "discussion": "Only the fields included in the request are updated. Any omitted fields retain their existing values.",
    "examples": [
     "request",
     "response"
@@ -4294,6 +4305,7 @@
      }
     }
    ],
+   "discussion": "To assign devices to a device management service and schedule a device management service migration, use the ASSIGN_DEVICES_WITH_MDM_MIGRATION_DEADLINE activity type and include activityTypeMetadata.mdmMigrationDeadlineDateTime, an ISO 8601 date and time by which the migration needs to complete. The deadline can\u2019t be more than 90 days in the future. To update the deadline for an in-progress device management service migration, use the UPDATE_MDM_MIGRATION_DEADLINE activity type. This doesn\u2019t require a mdmServer relationship. If the new deadline is earlier than the existing one, or in the past, the device honors it without giving the user an option to delay the migration. If the request tries to update the deadline for a serial number that isn\u2019t undergoing a device management service migration, the activity log result indicates a failure for that serial number. To cancel an in-progress device management service migration, use the CANCEL_MDM_MIGRATION activity type. This doesn\u2019t require a mdmServer relationship or activityTypeMetadata. If the request tries to cancel a device management service migration for a serial number that isn\u2019t undergoing one, the activity log result indicates a failure for that serial number. To release devices from an organization, use RELEASE_DEVICES activity type. Released devices will no longer be registered to the organization and device enrollment assignments are removed. Devices will be unenrolled from the built-in device management service and removed from Blueprints.",
    "examples": [
     "request",
     "request",
@@ -4404,6 +4416,7 @@
      }
     }
    ],
+   "discussion": "This API supports fetching organization device activity information that the system creates for device management actions, such as assigning or unassigning devices to the device management service in the past 30 days.",
    "examples": [
     "response"
    ]
@@ -4658,6 +4671,7 @@
      }
     }
    ],
+   "discussion": "Use filter query parameters to return only the devices that match the values you specify. You can filter on the following attributes only. Other attributes, including those you can request with fields[orgDevices], aren\u2019t supported as filters. Attribute Operators Values serialNumber Equals The serial number of the device. orderNumber Equals The order number of the device. productFamily Equals Mac, iPhone, iPad, iPod, AppleTV, Watch, or Vision. purchaseSourceType Equals APPLE, RESELLER, or MANUALLY_ADDED. status Equals ASSIGNED or UNASSIGNED. addedToOrgDateTime Equals, [GT], [GTE], [LT], [LTE] A UTC date and time, such as 2025-01-01T00:00:00Z. orderDateTime Equals, [GT], [GTE], [LT], [LTE] A UTC date and time, such as 2025-01-01T00:00:00Z. When you combine filters on different attributes, the response includes only devices that match all of them. Within one filter, separate multiple values with commas to match devices that have any of those values. Range operators ([GT], [GTE], [LT], and [LTE]) accept a single value. Filter values must match exactly, and wildcard characters aren\u2019t supported. If a filter attribute, operator, or value isn\u2019t supported, the request fails with a 400 error. Set all the filters you need on the first request, without a cursor. For each following page, use the links.next URL as is. If you build the request yourself, pass the cursor from meta.paging.nextCursor, and keep the filter, fields[orgDevices], and limit parameters identical on every page. Don\u2019t add, remove, or change filters while you page through results. To change filters, start over with a new request without a cursor.",
    "examples": [
     "response",
     "response"
@@ -4876,6 +4890,7 @@
      }
     }
    ],
+   "discussion": "The request can also fail with an unexpected server error if the device reports an internal-only lock state that isn\u2019t valid for a managed device.",
    "examples": [
     "response"
    ]
@@ -6859,6 +6874,7 @@
      }
     }
    ],
+   "discussion": "Only the fields included in the request are updated. Any omitted fields retain their existing values.",
    "examples": [
     "request",
     "response"
@@ -7062,14 +7078,16 @@
       "types": [
        "ActivationLockStatus.Attributes"
       ]
-     }
+     },
+     "description": "The resource\u2019s attributes."
     },
     {
      "name": "id",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "type",
@@ -7079,7 +7097,8 @@
      },
      "allowedValues": [
       "activationLockStatus"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -7094,7 +7113,8 @@
      "required": false,
      "type": {
       "text": "boolean"
-     }
+     },
+     "description": "Whether the device is currently Activation Locked."
     },
     {
      "name": "lockType",
@@ -7104,7 +7124,8 @@
       "types": [
        "ActivationLockType"
       ]
-     }
+     },
+     "description": "The type of Activation Lock on the device, if isLocked is true. Possible values: MDM, USER, NONE"
     }
    ]
   },
@@ -7122,7 +7143,8 @@
       "types": [
        "ActivationLockStatus"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -7132,7 +7154,8 @@
       "types": [
        "DocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     }
    ]
   },
@@ -7147,7 +7170,8 @@
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The deadline, in ISO 8601 format, by which a device needs to complete its device management service migration."
     }
    ]
   },
@@ -7165,14 +7189,16 @@
       "types": [
        "App.Attributes"
       ]
-     }
+     },
+     "description": "The resource\u2019s attributes."
     },
     {
      "name": "id",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "links",
@@ -7182,7 +7208,8 @@
       "types": [
        "ResourceLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "type",
@@ -7192,7 +7219,8 @@
      },
      "allowedValues": [
       "apps"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -7207,28 +7235,32 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The App Store URL for the app."
     },
     {
      "name": "bundleId",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The bundle identifier of the app."
     },
     {
      "name": "isCustomApp",
      "required": false,
      "type": {
       "text": "boolean"
-     }
+     },
+     "description": "Indicates whether this is a custom B2B app."
     },
     {
      "name": "name",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The display name of the app."
     },
     {
      "name": "supportedOS",
@@ -7238,21 +7270,24 @@
       "types": [
        "SupportedOS"
       ]
-     }
+     },
+     "description": "The list of operating systems the app supports. See for possible values."
     },
     {
      "name": "version",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The current version of the app."
     },
     {
      "name": "websiteUrl",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The website URL for the app."
     }
    ]
   },
@@ -7270,7 +7305,8 @@
       "types": [
        "App"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -7280,7 +7316,8 @@
       "types": [
        "DocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     }
    ]
   },
@@ -7298,14 +7335,16 @@
       "types": [
        "AppleCareCoverage.Attributes"
       ]
-     }
+     },
+     "description": "The resource\u2019s attributes."
     },
     {
      "name": "id",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "type",
@@ -7315,7 +7354,8 @@
      },
      "allowedValues": [
       "appleCareCoverage"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -7330,42 +7370,48 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "Agreement number associated with device coverage. This field isn\u2019t applicable for Limited Warranty and AppleCare+ for Business."
     },
     {
      "name": "contractCancelDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "UTC date when coverage was canceled for the device. This field isn\u2019t applicable for Limited Warranty and AppleCare+ for Business."
     },
     {
      "name": "description",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "Description of device coverage."
     },
     {
      "name": "endDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "UTC date when coverage period ends for the device. This field isn\u2019t applicable for AppleCare+ for Business."
     },
     {
      "name": "isCanceled",
      "required": false,
      "type": {
       "text": "boolean"
-     }
+     },
+     "description": "Indicates whether coverage is canceled for the device. This field isn\u2019t applicable for Limited Warranty and AppleCare+ for Business."
     },
     {
      "name": "isRenewable",
      "required": false,
      "type": {
       "text": "boolean"
-     }
+     },
+     "description": "Indicates whether coverage renews after endDateTime for the device. This field isn\u2019t applicable for Limited Warranty."
     },
     {
      "name": "paymentType",
@@ -7375,14 +7421,16 @@
       "types": [
        "AppleCareCoveragePaymentType"
       ]
-     }
+     },
+     "description": "Payment type of device coverage. Possible values: \u2018ABE_SUBSCRIPTION\u2019, \u2018PAID_UP_FRONT\u2019, \u2018SUBSCRIPTION\u2019, \u2018NONE\u2019"
     },
     {
      "name": "startDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "UTC date when coverage period commenced. For AppleCare+ for Business, it\u2019s UTC date when a device enrolls into the plan."
     },
     {
      "name": "status",
@@ -7392,7 +7440,8 @@
       "types": [
        "AppleCareCoverageStatus"
       ]
-     }
+     },
+     "description": "The current status of device coverage. Possible values: \u2018ACTIVE\u2019, \u2018INACTIVE\u2019"
     }
    ]
   },
@@ -7410,7 +7459,8 @@
       "types": [
        "AppleCareCoverage"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -7420,7 +7470,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -7430,7 +7481,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -7448,7 +7500,8 @@
       "types": [
        "App"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -7458,7 +7511,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -7468,7 +7522,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -7593,14 +7648,16 @@
       "AuditEventIdpAccountSyncDisabledAttributes",
       "AuditEventAppleServicesSettingsUpdatedAttributes",
       "AuditEventAccountPasswordChangedAttributes"
-     ]
+     ],
+     "description": "A polymorphic audit event resource\u2019s attributes. Depending upon the type of event, attributes may vary."
     },
     {
      "name": "id",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "type",
@@ -7610,7 +7667,8 @@
      },
      "allowedValues": [
       "auditEvents"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -7628,7 +7686,8 @@
       "types": [
        "AuditEventAccountAdded"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -7646,7 +7705,8 @@
       "types": [
        "AuditEventAccountDeleted"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -7664,7 +7724,8 @@
       "types": [
        "AuditEventAccountImageRemoved"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -7682,7 +7743,8 @@
       "types": [
        "AuditEventAccountImageReplaced"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -7700,7 +7762,8 @@
       "types": [
        "AuditEventAccountImageSet"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -7715,7 +7778,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique identifier for the password change activity."
     }
    ]
   },
@@ -7733,7 +7797,8 @@
       "types": [
        "AuditEventAccountPasswordChanged"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -7748,14 +7813,16 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique identifier of a location (a user may have different roles at different locations)."
     },
     {
      "name": "roleName",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The name of the role (For example, Organization Administrator, IT Administrator)."
     }
    ]
   },
@@ -7773,7 +7840,8 @@
       "types": [
        "AuditEventAccountRoleLocation"
       ]
-     }
+     },
+     "description": "The list of role and location assignments for the account."
     }
    ]
   },
@@ -7791,7 +7859,8 @@
       "types": [
        "AuditEventAccountRoleLocationChanged"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -7806,7 +7875,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The identifier of the public key generated for the API Account."
     }
    ]
   },
@@ -7824,7 +7894,8 @@
       "types": [
        "AuditEventApiAccountCreatedWithKey"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -7842,7 +7913,8 @@
       "types": [
        "AuditEventApiAccountCreatedWithoutKey"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -7860,7 +7932,8 @@
       "types": [
        "AuditEventApiAccountDeleted"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -7875,7 +7948,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The identifier of the public key generated for the API Account."
     }
    ]
   },
@@ -7893,7 +7967,8 @@
       "types": [
        "AuditEventApiAccountKeyGenerated"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -7908,7 +7983,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The identifier of the public key generated for the API Account."
     }
    ]
   },
@@ -7926,7 +8002,8 @@
       "types": [
        "AuditEventApiAccountKeyRevoked"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -7941,7 +8018,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The new name provided to the API Account."
     }
    ]
   },
@@ -7959,7 +8037,8 @@
       "types": [
        "AuditEventApiAccountNameChanged"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -7977,7 +8056,8 @@
       "types": [
        "AuditEventAccountRoleLocation"
       ]
-     }
+     },
+     "description": "The list of role and location assignments for the API account."
     }
    ]
   },
@@ -7995,7 +8075,8 @@
       "types": [
        "AuditEventApiAccountRoleLocationChanged"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8010,14 +8091,16 @@
      "required": false,
      "type": {
       "text": "[string]"
-     }
+     },
+     "description": "The list of Apple services settings that were disabled."
     },
     {
      "name": "settingsEnabled",
      "required": false,
      "type": {
       "text": "[string]"
-     }
+     },
+     "description": "The list of Apple services settings that were enabled."
     }
    ]
   },
@@ -8035,7 +8118,8 @@
       "types": [
        "AuditEventAppleServicesSettingsUpdated"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8050,7 +8134,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique identifier for the batch password reset activity."
     }
    ]
   },
@@ -8068,7 +8153,8 @@
       "types": [
        "AuditEventBatchPasswordResetInitiated"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8083,14 +8169,16 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "Description of the collection given by admin who created the collection."
     },
     {
      "name": "name",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "Name of the collection given by admin who created the collection."
     }
    ]
   },
@@ -8108,7 +8196,8 @@
       "types": [
        "AuditEventCollectionCreated"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8123,14 +8212,16 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "Description of the collection given by admin who created the collection."
     },
     {
      "name": "name",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "Name of the collection given by admin who created the collection."
     }
    ]
   },
@@ -8148,7 +8239,8 @@
       "types": [
        "AuditEventCollectionDeleted"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8163,14 +8255,16 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "Description of the collection given by admin who created the collection."
     },
     {
      "name": "name",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "Name of the collection given by admin who created the collection."
     }
    ]
   },
@@ -8188,7 +8282,8 @@
       "types": [
        "AuditEventCollectionUpdated"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8203,14 +8298,16 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "Unique identifier of the actor."
     },
     {
      "name": "actorName",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "Display name of the actor. Optional, may not be populated for all events."
     },
     {
      "name": "actorType",
@@ -8220,7 +8317,8 @@
       "types": [
        "AuditEventActorType"
       ]
-     }
+     },
+     "description": "The type of entity that performed the action."
     },
     {
      "name": "category",
@@ -8230,28 +8328,32 @@
       "types": [
        "AuditEventCategory"
       ]
-     }
+     },
+     "description": "The category of the event."
     },
     {
      "name": "eventDataPropertyKey",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "Property key for event-specific data."
     },
     {
      "name": "eventDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "Timestamp when the event occurred (ISO8601 format, UTC)."
     },
     {
      "name": "groupId",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "Identifier for grouping related events. Optional, may not be populated for all events."
     },
     {
      "name": "outcome",
@@ -8261,21 +8363,24 @@
       "types": [
        "AuditEventOutcome"
       ]
-     }
+     },
+     "description": "The result of the action. Optional, may not be populated for all events."
     },
     {
      "name": "subjectId",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "Unique identifier of the subject."
     },
     {
      "name": "subjectName",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "Display name of the subject. Optional, may not be populated for all events."
     },
     {
      "name": "subjectType",
@@ -8285,7 +8390,8 @@
       "types": [
        "AuditEventSubjectType"
       ]
-     }
+     },
+     "description": "The type of entity that was affected."
     },
     {
      "name": "type",
@@ -8295,7 +8401,8 @@
       "types": [
        "AuditEventType"
       ]
-     }
+     },
+     "description": "The type of event that occurred."
     }
    ]
   },
@@ -8310,21 +8417,24 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique identifier of an instance of an admin-created Configuration."
     },
     {
      "name": "configType",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The type of the Configuration (e.g. \u201cWiFi\u201d)."
     },
     {
      "name": "configVersion",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The version of the Configuration."
     }
    ]
   },
@@ -8342,7 +8452,8 @@
       "types": [
        "AuditEventConfigSettingsCreated"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8357,21 +8468,24 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique identifier of an instance of an admin-created Configuration."
     },
     {
      "name": "configType",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The type of the Configuration (e.g. \u201cWiFi\u201d)."
     },
     {
      "name": "configVersion",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The version of the Configuration."
     }
    ]
   },
@@ -8389,7 +8503,8 @@
       "types": [
        "AuditEventConfigSettingsDeleted"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8404,21 +8519,24 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique identifier of an instance of an admin-created Configuration."
     },
     {
      "name": "configType",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The type of the Configuration (e.g. \u201cWiFi\u201d)."
     },
     {
      "name": "configVersion",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The version of the Configuration."
     }
    ]
   },
@@ -8436,7 +8554,8 @@
       "types": [
        "AuditEventConfigSettingsUpdated"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8451,7 +8570,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique id for the purchase source."
     },
     {
      "name": "purchaseSourceType",
@@ -8461,14 +8581,16 @@
       "types": [
        "AuditEventPurchaseSourceType"
       ]
-     }
+     },
+     "description": "The way the device was added into Apple Business."
     },
     {
      "name": "serialNumber",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "Serial number of the device, unique to that device."
     }
    ]
   },
@@ -8486,7 +8608,8 @@
       "types": [
        "AuditEventDeviceAddedToOrg"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8501,14 +8624,16 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "Serial number of the device, unique to that device."
     },
     {
      "name": "targetServerName",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The name of the device management service the device was assigned to."
     }
    ]
   },
@@ -8526,7 +8651,8 @@
       "types": [
        "AuditEventDeviceAssignedToServer"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8544,7 +8670,8 @@
       "types": [
        "AuditEventDeviceIsErased"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8559,7 +8686,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique id of the releasing entity. In the case of releaseEntityType == USER this property is intentionally not populated since it\u2019s already given by SUBJECT_TYPE and SUBJECT_ID."
     },
     {
      "name": "releaseEntityType",
@@ -8569,14 +8697,16 @@
       "types": [
        "AuditEventReleaseEntityType"
       ]
-     }
+     },
+     "description": "The type of entity that conducted the release/disown operation."
     },
     {
      "name": "serialNumber",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "Serial number of the device, unique to that device."
     }
    ]
   },
@@ -8594,7 +8724,8 @@
       "types": [
        "AuditEventDeviceRemovedFromOrg"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8609,7 +8740,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "Serial number of the device, unique to that device."
     }
    ]
   },
@@ -8627,7 +8759,8 @@
       "types": [
        "AuditEventDeviceUnassignedFromServer"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8645,7 +8778,8 @@
       "types": [
        "AuditEventDomainAdded"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8660,7 +8794,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique identifier for the domain federation activity."
     }
    ]
   },
@@ -8678,7 +8813,8 @@
       "types": [
        "AuditEventDomainFederationDisabled"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8693,14 +8829,16 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique identifier for the domain federation activity."
     },
     {
      "name": "scimActivityId",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique identifier for the associated SCIM provisioning activity."
     }
    ]
   },
@@ -8718,7 +8856,8 @@
       "types": [
        "AuditEventDomainFederationEnabled"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8736,7 +8875,8 @@
       "types": [
        "AuditEventDomainRemoved"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8754,7 +8894,8 @@
       "types": [
        "AuditEventDomainVerified"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8772,7 +8913,8 @@
       "types": [
        "AuditEventExternalAccountAssociated"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8790,7 +8932,8 @@
       "types": [
        "AuditEventExternalAccountDisassociated"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8808,7 +8951,8 @@
       "types": [
        "AuditEventExternalAccountInvited"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8823,7 +8967,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique identifier for the account sync activity."
     },
     {
      "name": "vendorName",
@@ -8833,7 +8978,8 @@
       "types": [
        "AuditEventIdpVendorName"
       ]
-     }
+     },
+     "description": "The identity provider vendor."
     }
    ]
   },
@@ -8851,7 +8997,8 @@
       "types": [
        "AuditEventIdpAccountSyncDisabled"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8866,7 +9013,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique identifier for the account sync activity."
     },
     {
      "name": "vendorName",
@@ -8876,7 +9024,8 @@
       "types": [
        "AuditEventIdpVendorName"
       ]
-     }
+     },
+     "description": "The identity provider vendor."
     }
    ]
   },
@@ -8894,7 +9043,8 @@
       "types": [
        "AuditEventIdpAccountSyncEnabled"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8912,7 +9062,8 @@
       "types": [
        "AuditEventIdpProtocol"
       ]
-     }
+     },
+     "description": "The federation protocol used by the identity provider."
     },
     {
      "name": "vendorName",
@@ -8922,7 +9073,8 @@
       "types": [
        "AuditEventIdpVendorName"
       ]
-     }
+     },
+     "description": "The identity provider vendor."
     }
    ]
   },
@@ -8940,7 +9092,8 @@
       "types": [
        "AuditEventIdpCreated"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8958,7 +9111,8 @@
       "types": [
        "AuditEventIdpVendorName"
       ]
-     }
+     },
+     "description": "The identity provider vendor."
     }
    ]
   },
@@ -8976,7 +9130,8 @@
       "types": [
        "AuditEventIdpDeleted"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -8994,7 +9149,8 @@
       "types": [
        "AuditEventIdpVendorName"
       ]
-     }
+     },
+     "description": "The identity provider vendor."
     }
    ]
   },
@@ -9012,7 +9168,8 @@
       "types": [
        "AuditEventIdpUpdated"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -9027,7 +9184,8 @@
      "required": false,
      "type": {
       "text": "[string]"
-     }
+     },
+     "description": "The permissions granted to the role."
     }
    ]
   },
@@ -9045,7 +9203,8 @@
       "types": [
        "AuditEventRoleCreated"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -9060,14 +9219,16 @@
      "required": false,
      "type": {
       "text": "[string]"
-     }
+     },
+     "description": "The permissions added to the role."
     },
     {
      "name": "privilegesRemoved",
      "required": false,
      "type": {
       "text": "[string]"
-     }
+     },
+     "description": "The permissions removed from the role."
     }
    ]
   },
@@ -9085,7 +9246,8 @@
       "types": [
        "AuditEventRoleUpdated"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -9100,7 +9262,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique identifier for the subscription or assignment operation executed from the Apple Business UI."
     }
    ]
   },
@@ -9115,7 +9278,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique identifier for the subscription or assignment operation executed from the Apple Business UI."
     }
    ]
   },
@@ -9133,7 +9297,8 @@
       "types": [
        "AuditEventSubjectHasAppleCarePurchaseAdded"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -9151,7 +9316,8 @@
       "types": [
        "AuditEventSubjectHasAppleCarePurchaseRemoved"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -9166,7 +9332,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique identifier for the subscription or assignment operation executed from the Apple Business UI."
     }
    ]
   },
@@ -9181,7 +9348,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique identifier for the subscription or assignment operation executed from the Apple Business UI."
     }
    ]
   },
@@ -9199,7 +9367,8 @@
       "types": [
        "AuditEventSubjectHasICloudStoragePurchaseAdded"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -9217,7 +9386,8 @@
       "types": [
        "AuditEventSubjectHasICloudStoragePurchaseRemoved"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -9232,7 +9402,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "A terse friendly name given by AMP for the plan select. (For example, \u20181 Device 2TB iCloud Storage\u2019)."
     }
    ]
   },
@@ -9250,7 +9421,8 @@
       "types": [
        "AuditEventSubscriptionCreated"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -9265,7 +9437,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "A terse friendly name given by AMP for the plan select. (For example, \u20181 Device 2TB iCloud Storage\u2019)."
     }
    ]
   },
@@ -9283,7 +9456,8 @@
       "types": [
        "AuditEventSubscriptionDeleted"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -9298,7 +9472,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "A terse friendly name given by AMP for the plan select. (For example, \u20181 Device 2TB iCloud Storage\u2019)."
     }
    ]
   },
@@ -9316,7 +9491,8 @@
       "types": [
        "AuditEventSubscriptionUpdated"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -9331,7 +9507,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The name of the terms that were accepted."
     }
    ]
   },
@@ -9349,7 +9526,8 @@
       "types": [
        "AuditEventTermsAccepted"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -9364,28 +9542,32 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "Indicates whether the webhook is enabled."
     },
     {
      "name": "eventTypes",
      "required": false,
      "type": {
       "text": "[string]"
-     }
+     },
+     "description": "The event types that the webhook subscribes to."
     },
     {
      "name": "name",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The name of the webhook."
     },
     {
      "name": "url",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The URL that receives webhook event notifications."
     }
    ]
   },
@@ -9403,7 +9585,8 @@
       "types": [
        "AuditEventWebhookCreated"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -9421,7 +9604,8 @@
       "types": [
        "AuditEventWebhookDeleted"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -9436,28 +9620,32 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "Indicates whether the webhook is enabled."
     },
     {
      "name": "eventTypes",
      "required": false,
      "type": {
       "text": "[string]"
-     }
+     },
+     "description": "The event types that the webhook subscribes to."
     },
     {
      "name": "name",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The name of the webhook."
     },
     {
      "name": "url",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The URL that receives webhook event notifications."
     }
    ]
   },
@@ -9475,7 +9663,8 @@
       "types": [
        "AuditEventWebhookUpdated"
       ]
-     }
+     },
+     "description": "The event data for this audit event type."
     }
    ]
   },
@@ -9493,7 +9682,8 @@
       "types": [
        "AuditEvent"
       ]
-     }
+     },
+     "description": "The list of audit event resources."
     },
     {
      "name": "links",
@@ -9503,7 +9693,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -9513,7 +9704,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -9531,14 +9723,16 @@
       "types": [
        "Blueprint.Attributes"
       ]
-     }
+     },
+     "description": "The resource\u2019s attributes."
     },
     {
      "name": "id",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "links",
@@ -9548,7 +9742,8 @@
       "types": [
        "ResourceLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "relationships",
@@ -9558,7 +9753,8 @@
       "types": [
        "Blueprint.Relationships"
       ]
-     }
+     },
+     "description": "Navigational links to related data and resource linkages."
     },
     {
      "name": "type",
@@ -9568,7 +9764,8 @@
      },
      "allowedValues": [
       "blueprints"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -9583,28 +9780,32 @@
      "required": false,
      "type": {
       "text": "boolean"
-     }
+     },
+     "description": "Indicates whether the Blueprint has insufficient app licenses for all assigned members."
     },
     {
      "name": "createdDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time that the Blueprint was created."
     },
     {
      "name": "description",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "A description of the Blueprint."
     },
     {
      "name": "name",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The display name of the Blueprint."
     },
     {
      "name": "status",
@@ -9614,14 +9815,16 @@
       "types": [
        "BlueprintStatus"
       ]
-     }
+     },
+     "description": "The current status of the Blueprint. See for possible values."
     },
     {
      "name": "updatedDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time that the Blueprint was last updated."
     }
    ]
   },
@@ -9639,7 +9842,8 @@
       "types": [
        "Blueprint.Relationships.Apps"
       ]
-     }
+     },
+     "description": "The apps associated with this Blueprint."
     },
     {
      "name": "configurations",
@@ -9649,7 +9853,8 @@
       "types": [
        "Blueprint.Relationships.Configurations"
       ]
-     }
+     },
+     "description": "The configurations associated with this Blueprint."
     },
     {
      "name": "orgDevices",
@@ -9659,7 +9864,8 @@
       "types": [
        "Blueprint.Relationships.OrgDevices"
       ]
-     }
+     },
+     "description": "The devices associated with this Blueprint."
     },
     {
      "name": "packages",
@@ -9669,7 +9875,8 @@
       "types": [
        "Blueprint.Relationships.Packages"
       ]
-     }
+     },
+     "description": "The packages associated with this Blueprint."
     },
     {
      "name": "userGroups",
@@ -9679,7 +9886,8 @@
       "types": [
        "Blueprint.Relationships.UserGroups"
       ]
-     }
+     },
+     "description": "The user groups associated with this Blueprint."
     },
     {
      "name": "users",
@@ -9689,7 +9897,8 @@
       "types": [
        "Blueprint.Relationships.Users"
       ]
-     }
+     },
+     "description": "The users associated with this Blueprint."
     }
    ]
   },
@@ -10073,7 +10282,8 @@
       "types": [
        "BlueprintAppsLinkagesRequest.Data"
       ]
-     }
+     },
+     "description": "The resource data with updated attributes."
     }
    ]
   },
@@ -10115,7 +10325,8 @@
       "types": [
        "BlueprintAppsLinkagesResponse.Data"
       ]
-     }
+     },
+     "description": "The resource linkage data containing type and id for each related app."
     },
     {
      "name": "links",
@@ -10125,7 +10336,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -10135,7 +10347,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -10177,7 +10390,8 @@
       "types": [
        "BlueprintConfigurationsLinkagesRequest.Data"
       ]
-     }
+     },
+     "description": "The resource data with updated attributes."
     }
    ]
   },
@@ -10219,7 +10433,8 @@
       "types": [
        "BlueprintConfigurationsLinkagesResponse.Data"
       ]
-     }
+     },
+     "description": "The resource linkage data containing type and id for each related Configuration."
     },
     {
      "name": "links",
@@ -10229,7 +10444,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -10239,7 +10455,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -10281,7 +10498,8 @@
       "types": [
        "BlueprintCreateRequest.Data"
       ]
-     }
+     },
+     "description": "The resource data for the new Blueprint."
     }
    ]
   },
@@ -10670,7 +10888,8 @@
       "types": [
        "BlueprintOrgDevicesLinkagesRequest.Data"
       ]
-     }
+     },
+     "description": "The resource data with updated attributes."
     }
    ]
   },
@@ -10712,7 +10931,8 @@
       "types": [
        "BlueprintOrgDevicesLinkagesResponse.Data"
       ]
-     }
+     },
+     "description": "The resource linkage data containing type and id for each related device."
     },
     {
      "name": "links",
@@ -10722,7 +10942,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -10732,7 +10953,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -10774,7 +10996,8 @@
       "types": [
        "BlueprintPackagesLinkagesRequest.Data"
       ]
-     }
+     },
+     "description": "The resource data with updated attributes."
     }
    ]
   },
@@ -10816,7 +11039,8 @@
       "types": [
        "BlueprintPackagesLinkagesResponse.Data"
       ]
-     }
+     },
+     "description": "The resource linkage data containing type and id for each related package."
     },
     {
      "name": "links",
@@ -10826,7 +11050,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -10836,7 +11061,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -10878,7 +11104,8 @@
       "types": [
        "Blueprint"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "included",
@@ -10893,7 +11120,8 @@
       "OrgDevice",
       "User",
       "UserGroup"
-     ]
+     ],
+     "description": "Related resources included in the response."
     },
     {
      "name": "links",
@@ -10903,7 +11131,8 @@
       "types": [
        "DocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     }
    ]
   },
@@ -10921,7 +11150,8 @@
       "types": [
        "BlueprintUpdateRequest.Data"
       ]
-     }
+     },
+     "description": "The resource data with updated attributes."
     }
    ]
   },
@@ -11317,7 +11547,8 @@
       "types": [
        "BlueprintUserGroupsLinkagesRequest.Data"
       ]
-     }
+     },
+     "description": "The resource data with updated attributes."
     }
    ]
   },
@@ -11359,7 +11590,8 @@
       "types": [
        "BlueprintUserGroupsLinkagesResponse.Data"
       ]
-     }
+     },
+     "description": "The resource linkage data containing type and id for each related user group."
     },
     {
      "name": "links",
@@ -11369,7 +11601,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -11379,7 +11612,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -11421,7 +11655,8 @@
       "types": [
        "BlueprintUsersLinkagesRequest.Data"
       ]
-     }
+     },
+     "description": "The resource data with updated attributes."
     }
    ]
   },
@@ -11463,7 +11698,8 @@
       "types": [
        "BlueprintUsersLinkagesResponse.Data"
       ]
-     }
+     },
+     "description": "The resource linkage data containing type and id for each related user."
     },
     {
      "name": "links",
@@ -11473,7 +11709,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -11483,7 +11720,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -11525,7 +11763,8 @@
       "types": [
        "Blueprint"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "included",
@@ -11540,7 +11779,8 @@
       "OrgDevice",
       "User",
       "UserGroup"
-     ]
+     ],
+     "description": "Related resources included in the response."
     },
     {
      "name": "links",
@@ -11550,7 +11790,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -11560,7 +11801,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -11578,14 +11820,16 @@
       "types": [
        "ConfigurationCustomSetting"
       ]
-     }
+     },
+     "description": "The resource\u2019s attributes."
     },
     {
      "name": "id",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "links",
@@ -11595,7 +11839,8 @@
       "types": [
        "ResourceLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "relationships",
@@ -11615,7 +11860,8 @@
      },
      "allowedValues": [
       "configurations"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -11681,7 +11927,8 @@
       "types": [
        "ConfigurationCreateRequest.Data"
       ]
-     }
+     },
+     "description": "The resource data for the new Configuration."
     }
    ]
   },
@@ -11787,7 +12034,8 @@
       "types": [
        "Configuration"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -11797,7 +12045,8 @@
       "types": [
        "DocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     }
    ]
   },
@@ -11815,7 +12064,8 @@
       "types": [
        "ConfigurationUpdateRequest.Data"
       ]
-     }
+     },
+     "description": "The resource data with updated attributes."
     }
    ]
   },
@@ -11901,7 +12151,8 @@
       "types": [
        "Configuration"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -11911,7 +12162,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -11921,7 +12173,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -11936,14 +12189,16 @@
      "required": false,
      "type": {
       "text": "byte"
-     }
+     },
+     "description": "The XML content of the Configuration profile in Apple .plist format."
     },
     {
      "name": "filename",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The filename for the Configuration profile (For example, Settings.mobileconfig)."
     }
    ]
   },
@@ -11958,7 +12213,8 @@
      "required": true,
      "type": {
       "text": "uri-reference"
-     }
+     },
+     "description": "The link that produces the current document."
     }
    ]
   },
@@ -12042,7 +12298,8 @@
       "types": [
        "ErrorResponse.Errors"
       ]
-     }
+     },
+     "description": "An array of one or more errors."
     }
    ]
   },
@@ -12057,21 +12314,24 @@
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "A machine-readable code indicating the type of error. The code is a hierarchical value with levels of specificity separated by a period (.). This value is parseable for programmatic error handling in code."
     },
     {
      "name": "detail",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "A detailed explanation of the error. Don\u2019t use this field for programmatic error handling."
     },
     {
      "name": "id",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique ID of a specific instance of an error, request, and response. Use this ID when providing feedback to, or debugging issues with, Apple."
     },
     {
      "name": "links",
@@ -12106,21 +12366,24 @@
      "allowedTypes": [
       "JsonPointer",
       "Parameter"
-     ]
+     ],
+     "description": "One of two possible types of values \u2014 source.Parameter when a query parameter produces the error, or source.JsonPointer when a problem with the entity produces the error."
     },
     {
      "name": "status",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The HTTP status code of the error. This status code usually matches the response\u2019s status code. However, if the request produces multiple errors, these two codes may differ."
     },
     {
      "name": "title",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "A summary of the error. Don\u2019t use this field for programmatic error handling."
     }
    ]
   },
@@ -12152,7 +12415,8 @@
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "A JSON pointer that indicates the location of the error in the request entity."
     }
    ]
   },
@@ -12170,14 +12434,16 @@
       "types": [
        "MdmDevice.Attributes"
       ]
-     }
+     },
+     "description": "The resource\u2019s attributes."
     },
     {
      "name": "id",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "links",
@@ -12187,7 +12453,8 @@
       "types": [
        "ResourceLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "relationships",
@@ -12197,7 +12464,8 @@
       "types": [
        "MdmDevice.Relationships"
       ]
-     }
+     },
+     "description": "Navigational links to related data and included resource types and IDs."
     },
     {
      "name": "type",
@@ -12207,7 +12475,8 @@
      },
      "allowedValues": [
       "mdmDevices"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -12222,28 +12491,32 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The name of the device."
     },
     {
      "name": "enrolledUserId",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique identifier of the user enrolled with the device."
     },
     {
      "name": "productFamily",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The product family of the device."
     },
     {
      "name": "serialNumber",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The serial number of the device."
     }
    ]
   },
@@ -12295,14 +12568,16 @@
       "types": [
        "MdmDeviceDetail.Attributes"
       ]
-     }
+     },
+     "description": "The resource\u2019s attributes."
     },
     {
      "name": "id",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "links",
@@ -12312,7 +12587,8 @@
       "types": [
        "ResourceLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "type",
@@ -12322,7 +12598,8 @@
      },
      "allowedValues": [
       "mdmDeviceDetails"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -12337,7 +12614,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The Bluetooth MAC address of the device."
     },
     {
      "name": "deviceEraseStatus",
@@ -12347,7 +12625,8 @@
       "types": [
        "DeviceEraseStatus"
       ]
-     }
+     },
+     "description": "The erase status of the device."
     },
     {
      "name": "deviceLockStatus",
@@ -12357,56 +12636,64 @@
       "types": [
        "DeviceLockStatus"
       ]
-     }
+     },
+     "description": "The lock status of the device."
     },
     {
      "name": "deviceModel",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The model of the device."
     },
     {
      "name": "deviceName",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The name of the device."
     },
     {
      "name": "ethernetMacAddress",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The Ethernet MAC address of the device."
     },
     {
      "name": "imei",
      "required": false,
      "type": {
       "text": "[string]"
-     }
+     },
+     "description": "The IMEI numbers of the device."
     },
     {
      "name": "isFileVaultEnabled",
      "required": false,
      "type": {
       "text": "boolean"
-     }
+     },
+     "description": "A Boolean value indicating whether FileVault is enabled on the device."
     },
     {
      "name": "isFirewallEnabled",
      "required": false,
      "type": {
       "text": "boolean"
-     }
+     },
+     "description": "A Boolean value indicating whether the firewall is enabled on the device."
     },
     {
      "name": "lastCheckInDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time the device last checked in."
     },
     {
      "name": "lostModeStatus",
@@ -12416,56 +12703,64 @@
       "types": [
        "LostModeStatus"
       ]
-     }
+     },
+     "description": "The lost mode status of the device."
     },
     {
      "name": "meid",
      "required": false,
      "type": {
       "text": "[string]"
-     }
+     },
+     "description": "The Mobile Equipment Identifier numbers of the device."
     },
     {
      "name": "osVersion",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The operating system version of the device."
     },
     {
      "name": "platform",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The platform of the device."
     },
     {
      "name": "serialNumber",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The serial number of the device."
     },
     {
      "name": "storageFreeCapacity",
      "required": false,
      "type": {
       "text": "integer"
-     }
+     },
+     "description": "The free storage capacity of the device, in bytes."
     },
     {
      "name": "storageTotalCapacity",
      "required": false,
      "type": {
       "text": "integer"
-     }
+     },
+     "description": "The total storage capacity of the device, in bytes."
     },
     {
      "name": "wifiMacAddress",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The Wi-Fi MAC address of the device."
     }
    ]
   },
@@ -12483,7 +12778,8 @@
       "types": [
        "MdmDeviceDetail"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -12493,7 +12789,8 @@
       "types": [
        "DocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link and the related data links."
     }
    ]
   },
@@ -12511,7 +12808,8 @@
       "types": [
        "MdmDevice"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -12521,7 +12819,8 @@
       "types": [
        "DocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     }
    ]
   },
@@ -12539,7 +12838,8 @@
       "types": [
        "MdmDevice"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -12549,7 +12849,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -12559,7 +12860,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -12577,14 +12879,16 @@
       "types": [
        "MdmServer.Attributes"
       ]
-     }
+     },
+     "description": "The resource\u2019s attributes."
     },
     {
      "name": "id",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "links",
@@ -12594,7 +12898,8 @@
       "types": [
        "ResourceLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "relationships",
@@ -12604,7 +12909,8 @@
       "types": [
        "MdmServer.Relationships"
       ]
-     }
+     },
+     "description": "Navigational links to related data and included resource types and IDs."
     },
     {
      "name": "type",
@@ -12614,7 +12920,8 @@
      },
      "allowedValues": [
       "mdmServers"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -12629,7 +12936,8 @@
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time of the creation of the resource."
     },
     {
      "name": "defaultProductFamilies",
@@ -12639,49 +12947,56 @@
       "types": [
        "MdmServerProductFamily"
       ]
-     }
+     },
+     "description": "The product families that are assigned by default to this device management service. Read/update only."
     },
     {
      "name": "deviceCount",
      "required": false,
      "type": {
       "text": "integer"
-     }
+     },
+     "description": "The number of devices currently assigned to this device management service. Read only."
     },
     {
      "name": "enableMdmDisownFlag",
      "required": false,
      "type": {
       "text": "boolean"
-     }
+     },
+     "description": "A Boolean value that indicates whether the device management service is allowed to disown its enrolled devices."
     },
     {
      "name": "lastConnectedDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time the device management service last connected to Apple\u2019s servers. Read only."
     },
     {
      "name": "lastConnectedIp",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The IP address from which the device management service last connected to Apple\u2019s servers. Read only."
     },
     {
      "name": "serverName",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The device management service\u2019s name."
     },
     {
      "name": "serverType",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The type of device management service: MDM, APPLE_CONFIGURATOR, APPLE_MDM. Read only."
     },
     {
      "name": "status",
@@ -12691,14 +13006,16 @@
       "types": [
        "MdmServerStatus"
       ]
-     }
+     },
+     "description": "The operational status of the device management service. Read only. See for possible values."
     },
     {
      "name": "updatedDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time of the most-recent update for the resource."
     }
    ]
   },
@@ -12716,7 +13033,8 @@
       "types": [
        "MdmServer.Relationships.Devices"
       ]
-     }
+     },
+     "description": "The devices in the device management service."
     }
    ]
   },
@@ -12769,7 +13087,8 @@
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "type",
@@ -12779,7 +13098,8 @@
      },
      "allowedValues": [
       "orgDevices"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -12794,14 +13114,16 @@
      "required": true,
      "type": {
       "text": "byte"
-     }
+     },
+     "description": "The Base64-encoded certificate data."
     },
     {
      "name": "name",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The certificate\u2019s file name."
     }
    ]
   },
@@ -12819,7 +13141,8 @@
       "types": [
        "MdmServerCreateRequest.Data"
       ]
-     }
+     },
+     "description": "The resource data for the new device management service."
     }
    ]
   },
@@ -12895,7 +13218,8 @@
       "types": [
        "MdmServerDevicesLinkagesResponse.Data"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -12905,7 +13229,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -12915,7 +13240,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -12930,7 +13256,8 @@
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "type",
@@ -12940,7 +13267,8 @@
      },
      "allowedValues": [
       "orgDevices"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -12958,7 +13286,8 @@
       "types": [
        "MdmServer"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "included",
@@ -12978,7 +13307,8 @@
       "types": [
        "DocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     }
    ]
   },
@@ -12996,7 +13326,8 @@
       "types": [
        "MdmServerUpdateRequest.Data"
       ]
-     }
+     },
+     "description": "The resource data with the updates to apply to the device management service."
     }
    ]
   },
@@ -13089,7 +13420,8 @@
       "types": [
        "MdmServer"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "included",
@@ -13109,7 +13441,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -13119,7 +13452,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -13137,14 +13471,16 @@
       "types": [
        "OrgDevice.Attributes"
       ]
-     }
+     },
+     "description": "The resource\u2019s attributes."
     },
     {
      "name": "id",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "links",
@@ -13154,7 +13490,8 @@
       "types": [
        "ResourceLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "relationships",
@@ -13164,7 +13501,8 @@
       "types": [
        "OrgDevice.Relationships"
       ]
-     }
+     },
+     "description": "Navigational links to related data and included resource types and IDs."
     },
     {
      "name": "type",
@@ -13174,7 +13512,8 @@
      },
      "allowedValues": [
       "orgDevices"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -13189,70 +13528,80 @@
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time of adding the device to an organization."
     },
     {
      "name": "bluetoothMacAddress",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The device\u2019s Bluetooth MAC address."
     },
     {
      "name": "color",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The color of the device."
     },
     {
      "name": "deviceCapacity",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The capacity of the device."
     },
     {
      "name": "deviceModel",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The model name."
     },
     {
      "name": "eid",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The device\u2019s EID (if available)."
     },
     {
      "name": "ethernetMacAddress",
      "required": false,
      "type": {
       "text": "[string]"
-     }
+     },
+     "description": "The device\u2019s built-in Ethernet MAC addresses."
     },
     {
      "name": "imei",
      "required": false,
      "type": {
       "text": "[string]"
-     }
+     },
+     "description": "The device\u2019s IMEI (if available)."
     },
     {
      "name": "isMdmMigrationCapable",
      "required": false,
      "type": {
       "text": "boolean"
-     }
+     },
+     "description": "Whether the device is eligible for device management service migration."
     },
     {
      "name": "mdmMigrationDeadlineDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The deadline, in ISO 8601 format, by which the device needs to complete its device management service migration, if a migration has been requested."
     },
     {
      "name": "mdmMigrationStatus",
@@ -13262,98 +13611,112 @@
       "types": [
        "MdmMigrationStatus"
       ]
-     }
+     },
+     "description": "The device\u2019s current device management service migration state, if a migration has been requested."
     },
     {
      "name": "meid",
      "required": false,
      "type": {
       "text": "[string]"
-     }
+     },
+     "description": "The device\u2019s MEID (if available)."
     },
     {
      "name": "orderDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time of placing the device\u2019s order."
     },
     {
      "name": "orderNumber",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The order number of the device."
     },
     {
      "name": "partNumber",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The part number of the device."
     },
     {
      "name": "productFamily",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The device\u2019s Apple product family: iPhone, iPad,Mac, AppleTV, Watch, or Vision"
     },
     {
      "name": "productType",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The device\u2019s product type: (examples: iPhone14,3, iPad13,4, MacBookPro14,2)"
     },
     {
      "name": "purchaseSourceId",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique ID of the purchase source type: Apple Customer Number or Reseller Number"
     },
     {
      "name": "purchaseSourceType",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The device\u2019s purchase source type: APPLE, RESELLER, or MANUALLY_ADDED"
     },
     {
      "name": "releasedFromOrgDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time the device was released from an organization. This will be null if the device hasn\u2019t been released. Currently only querying by a single device is supported. Batch device queries aren\u2019t currently supported for this property."
     },
     {
      "name": "serialNumber",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The device\u2019s serial number."
     },
     {
      "name": "status",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The devices status: ASSIGNED or UNASSIGNED. If ASSIGNED, use a separate API to get the information of the assigned server."
     },
     {
      "name": "updatedDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time of the most-recent update for the device."
     },
     {
      "name": "wifiMacAddress",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The device\u2019s Wi-Fi MAC address."
     }
    ]
   },
@@ -13371,7 +13734,8 @@
       "types": [
        "OrgDevice.Relationships.ActivationLockStatus"
       ]
-     }
+     },
+     "description": "The relationship representing a device and its Activation Lock status."
     },
     {
      "name": "appleCareCoverage",
@@ -13381,7 +13745,8 @@
       "types": [
        "OrgDevice.Relationships.AppleCareCoverage"
       ]
-     }
+     },
+     "description": "The relationship representing a device and its AppleCare coverage."
     },
     {
      "name": "assignedServer",
@@ -13391,7 +13756,8 @@
       "types": [
        "OrgDevice.Relationships.AssignedServer"
       ]
-     }
+     },
+     "description": "The relationship representing a device and its assigned device management service."
     }
    ]
   },
@@ -13461,14 +13827,16 @@
       "types": [
        "OrgDeviceActivity.Attributes"
       ]
-     }
+     },
+     "description": "The resource\u2019s attributes."
     },
     {
      "name": "id",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "links",
@@ -13478,7 +13846,8 @@
       "types": [
        "ResourceLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "type",
@@ -13488,7 +13857,8 @@
      },
      "allowedValues": [
       "orgDeviceActivities"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -13503,35 +13873,40 @@
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "(Optional) The date and time of the completion of organization device activity. This is available only when an activity is in a COMPLETED status."
     },
     {
      "name": "createdDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time of the creation of organization device activity."
     },
     {
      "name": "downloadUrl",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "(Optional) A presigned URL for downloading activity logs in a CSV format. This is available only when an activity is in a COMPLETED status."
     },
     {
      "name": "status",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The top-level status of an activity. For more details, see the table below. Possible values: COMPLETED, IN_PROGRESS, STOPPED, FAILED"
     },
     {
      "name": "subStatus",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The low-level status of an activity. For more details, see the table below. Possible values: SUBMITTED,PRE_PROCESSING,PENDING,PROCESSING,POST_PROCESSING, STOPPING,COMPLETED_WITH_SUCCESS,COMPLETED_WITH_ERROR,COMPLETED_WITH_FAILURE,COMPLETED_POST_PROCESSING_FAILED"
     }
    ]
   },
@@ -13549,7 +13924,8 @@
       "types": [
        "OrgDeviceActivityCreateRequest.Data"
       ]
-     }
+     },
+     "description": "The resource data."
     }
    ]
   },
@@ -13567,7 +13943,8 @@
       "types": [
        "OrgDeviceActivityCreateRequest.Data.Attributes"
       ]
-     }
+     },
+     "description": "The resource\u2019s attributes."
     },
     {
      "name": "relationships",
@@ -13577,7 +13954,8 @@
       "types": [
        "OrgDeviceActivityCreateRequest.Data.Relationships"
       ]
-     }
+     },
+     "description": "The types and IDs of the related data to update."
     },
     {
      "name": "type",
@@ -13587,7 +13965,8 @@
      },
      "allowedValues": [
       "orgDeviceActivities"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -13605,7 +13984,8 @@
       "types": [
        "OrgDeviceActivityType"
       ]
-     }
+     },
+     "description": "The type of activity you want to create."
     },
     {
      "name": "activityTypeMetadata",
@@ -13676,7 +14056,8 @@
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "type",
@@ -13686,7 +14067,8 @@
      },
      "allowedValues": [
       "orgDevices"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -13719,7 +14101,8 @@
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "type",
@@ -13729,7 +14112,8 @@
      },
      "allowedValues": [
       "mdmServers"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -13747,7 +14131,8 @@
       "types": [
        "OrgDeviceActivity"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -13757,7 +14142,8 @@
       "types": [
        "DocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     }
    ]
   },
@@ -13775,7 +14161,8 @@
       "types": [
        "OrgDeviceAssignedServerLinkageResponse.Data"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -13785,7 +14172,8 @@
       "types": [
        "DocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     }
    ]
   },
@@ -13800,7 +14188,8 @@
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "type",
@@ -13810,7 +14199,8 @@
      },
      "allowedValues": [
       "mdmServers"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -13828,7 +14218,8 @@
       "types": [
        "OrgDevice"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -13838,7 +14229,8 @@
       "types": [
        "DocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     }
    ]
   },
@@ -13856,7 +14248,8 @@
       "types": [
        "OrgDevice"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -13866,7 +14259,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -13876,7 +14270,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -13894,14 +14289,16 @@
       "types": [
        "OrganizationalUnit.Attributes"
       ]
-     }
+     },
+     "description": "The resource\u2019s attributes."
     },
     {
      "name": "id",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "links",
@@ -13911,7 +14308,8 @@
       "types": [
        "ResourceLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "relationships",
@@ -13921,7 +14319,8 @@
       "types": [
        "OrganizationalUnit.Relationships"
       ]
-     }
+     },
+     "description": "Navigational links to related data and included resource types and IDs."
     },
     {
      "name": "type",
@@ -13931,7 +14330,8 @@
      },
      "allowedValues": [
       "organizationalUnits"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -13946,28 +14346,32 @@
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time the organizational unit was created."
     },
     {
      "name": "description",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "A description of the organizational unit."
     },
     {
      "name": "name",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The name of the organizational unit."
     },
     {
      "name": "updatedDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time the organizational unit was last modified."
     }
    ]
   },
@@ -13985,7 +14389,8 @@
       "types": [
        "OrganizationalUnit.Relationships.Users"
       ]
-     }
+     },
+     "description": "The relationship representing an organizational unit and its users."
     }
    ]
   },
@@ -14020,7 +14425,8 @@
       "types": [
        "OrganizationalUnit"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -14030,7 +14436,8 @@
       "types": [
        "DocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     }
    ]
   },
@@ -14048,7 +14455,8 @@
       "types": [
        "OrganizationalUnitUsersLinkagesResponse.Data"
       ]
-     }
+     },
+     "description": "The resource data containing user IDs."
     },
     {
      "name": "links",
@@ -14058,7 +14466,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -14068,7 +14477,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -14110,7 +14520,8 @@
       "types": [
        "OrganizationalUnit"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -14120,7 +14531,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -14130,7 +14542,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -14148,14 +14561,16 @@
       "types": [
        "Package.Attributes"
       ]
-     }
+     },
+     "description": "The resource\u2019s attributes."
     },
     {
      "name": "id",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "links",
@@ -14165,7 +14580,8 @@
       "types": [
        "ResourceLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "type",
@@ -14175,7 +14591,8 @@
      },
      "allowedValues": [
       "packages"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -14190,56 +14607,64 @@
      "required": false,
      "type": {
       "text": "[string]"
-     }
+     },
+     "description": "The list of bundle identifiers contained in the package."
     },
     {
      "name": "createdDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time that the package was created."
     },
     {
      "name": "description",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "A short description of the package."
     },
     {
      "name": "hash",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The hex string hash of the package file."
     },
     {
      "name": "name",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The display name of the package."
     },
     {
      "name": "updatedDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time that the package was last updated."
     },
     {
      "name": "url",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The HTTPS URL to download the package."
     },
     {
      "name": "version",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The version string of the package."
     }
    ]
   },
@@ -14257,7 +14682,8 @@
       "types": [
        "Package"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -14267,7 +14693,8 @@
       "types": [
        "DocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     }
    ]
   },
@@ -14285,7 +14712,8 @@
       "types": [
        "Package"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -14295,7 +14723,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -14305,7 +14734,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -14320,21 +14750,24 @@
      "required": false,
      "type": {
       "text": "uri-reference"
-     }
+     },
+     "description": "The link to the first page of documents."
     },
     {
      "name": "next",
      "required": false,
      "type": {
       "text": "uri-reference"
-     }
+     },
+     "description": "The link to the next page of documents."
     },
     {
      "name": "self",
      "required": true,
      "type": {
       "text": "uri-reference"
-     }
+     },
+     "description": "The link that produces the current document."
     }
    ]
   },
@@ -14352,7 +14785,8 @@
       "types": [
        "PagingInformation.Paging"
       ]
-     }
+     },
+     "description": "The paging information details."
     }
    ]
   },
@@ -14367,21 +14801,24 @@
      "required": true,
      "type": {
       "text": "integer"
-     }
+     },
+     "description": "The maximum number of resources to return per page."
     },
     {
      "name": "nextCursor",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The cursor to use for the next request, in case of pagination."
     },
     {
      "name": "total",
      "required": false,
      "type": {
       "text": "integer"
-     }
+     },
+     "description": "(Optional) The total number of resources to return."
     }
    ]
   },
@@ -14396,7 +14833,8 @@
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The query parameter that produces the error."
     }
    ]
   },
@@ -14418,14 +14856,16 @@
      "required": false,
      "type": {
       "text": "uri-reference"
-     }
+     },
+     "description": "The link to the related documents (if applicable)."
     },
     {
      "name": "self",
      "required": false,
      "type": {
       "text": "uri-reference"
-     }
+     },
+     "description": "The link that produces the current document (if applicable)."
     }
    ]
   },
@@ -14440,7 +14880,8 @@
      "required": false,
      "type": {
       "text": "uri-reference"
-     }
+     },
+     "description": "The link to the resource."
     }
    ]
   },
@@ -14458,14 +14899,16 @@
       "types": [
        "User.Attributes"
       ]
-     }
+     },
+     "description": "The resource\u2019s attributes."
     },
     {
      "name": "id",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "links",
@@ -14475,7 +14918,8 @@
       "types": [
        "ResourceLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "type",
@@ -14485,7 +14929,8 @@
      },
      "allowedValues": [
       "users"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -14500,84 +14945,96 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The cost center the user belongs to in the organization."
     },
     {
      "name": "createdDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time that the user was created."
     },
     {
      "name": "department",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The department the user belongs to in the organization."
     },
     {
      "name": "division",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The division the user belongs to in the organization."
     },
     {
      "name": "email",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The email address of the user."
     },
     {
      "name": "employeeNumber",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The employee number of the user."
     },
     {
      "name": "firstName",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The first name of the user."
     },
     {
      "name": "isExternalUser",
      "required": false,
      "type": {
       "text": "boolean"
-     }
+     },
+     "description": "Indicates if the user is an external user invited to the organization."
     },
     {
      "name": "jobTitle",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The job title the user holds in the organization."
     },
     {
      "name": "lastName",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The last name of the user."
     },
     {
      "name": "managedAppleAccount",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The Apple Account of the user registered in the system."
     },
     {
      "name": "middleName",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The middle name of the user."
     },
     {
      "name": "phoneNumbers",
@@ -14587,7 +15044,8 @@
       "types": [
        "UserPhoneNumber"
       ]
-     }
+     },
+     "description": "The phone numbers of the user."
     },
     {
      "name": "roleOuList",
@@ -14597,14 +15055,16 @@
       "types": [
        "UserRoleOuMapping"
       ]
-     }
+     },
+     "description": "A list of role-organizational unit mappings for the user, where each item contains a roleName and ouId representing the role of a user at a particular organizational unit."
     },
     {
      "name": "startDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time when the user started as part of the organization."
     },
     {
      "name": "status",
@@ -14614,14 +15074,16 @@
       "types": [
        "UserStatus"
       ]
-     }
+     },
+     "description": "The status of the user. See for possible values."
     },
     {
      "name": "updatedDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time that the user was last updated."
     }
    ]
   },
@@ -14639,14 +15101,16 @@
       "types": [
        "UserGroup.Attributes"
       ]
-     }
+     },
+     "description": "The resource\u2019s attributes."
     },
     {
      "name": "id",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "links",
@@ -14656,7 +15120,8 @@
       "types": [
        "ResourceLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "relationships",
@@ -14666,7 +15131,8 @@
       "types": [
        "UserGroup.Relationships"
       ]
-     }
+     },
+     "description": "Navigational links to related data and included resource types and IDs."
     },
     {
      "name": "type",
@@ -14676,7 +15142,8 @@
      },
      "allowedValues": [
       "userGroups"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -14691,21 +15158,24 @@
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time the user group was created."
     },
     {
      "name": "name",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The name of the user group."
     },
     {
      "name": "ouId",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The identifier of the organizational unit the group belongs to."
     },
     {
      "name": "status",
@@ -14715,14 +15185,16 @@
       "types": [
        "UserGroupStatus"
       ]
-     }
+     },
+     "description": "The status of the group. See for possible values."
     },
     {
      "name": "totalMemberCount",
      "required": false,
      "type": {
       "text": "integer"
-     }
+     },
+     "description": "The total number of members in the group."
     },
     {
      "name": "type",
@@ -14732,14 +15204,16 @@
       "types": [
        "UserGroupType"
       ]
-     }
+     },
+     "description": "The type of group. See for possible values."
     },
     {
      "name": "updatedDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time the user group was last modified."
     }
    ]
   },
@@ -14757,7 +15231,8 @@
       "types": [
        "UserGroup.Relationships.Users"
       ]
-     }
+     },
+     "description": "The relationship representing a user group and its users."
     }
    ]
   },
@@ -14792,7 +15267,8 @@
       "types": [
        "UserGroup"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -14802,7 +15278,8 @@
       "types": [
        "DocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     }
    ]
   },
@@ -14820,7 +15297,8 @@
       "types": [
        "UserGroupUsersLinkagesResponse.Data"
       ]
-     }
+     },
+     "description": "The resource data containing user IDs."
     },
     {
      "name": "links",
@@ -14830,7 +15308,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -14840,7 +15319,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -14882,7 +15362,8 @@
       "types": [
        "UserGroup"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -14892,7 +15373,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -14902,7 +15384,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -14917,7 +15400,8 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The phone number."
     },
     {
      "name": "type",
@@ -14927,7 +15411,8 @@
       "types": [
        "UserPhoneNumberType"
       ]
-     }
+     },
+     "description": "The type of phone number. See for possible values."
     }
    ]
   },
@@ -14945,7 +15430,8 @@
       "types": [
        "User"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -14955,7 +15441,8 @@
       "types": [
        "DocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     }
    ]
   },
@@ -14970,14 +15457,16 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The identifier of the organizational unit."
     },
     {
      "name": "roleName",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The name of the role."
     }
    ]
   },
@@ -14995,7 +15484,8 @@
       "types": [
        "User"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -15005,7 +15495,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -15015,7 +15506,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -15033,14 +15525,16 @@
       "types": [
        "Webhook.Attributes"
       ]
-     }
+     },
+     "description": "The resource\u2019s attributes."
     },
     {
      "name": "id",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "links",
@@ -15050,7 +15544,8 @@
       "types": [
        "ResourceLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "relationships",
@@ -15060,7 +15555,8 @@
       "types": [
        "Webhook.Relationships"
       ]
-     }
+     },
+     "description": "Navigational links to related data and resource linkages."
     },
     {
      "name": "type",
@@ -15070,7 +15566,8 @@
      },
      "allowedValues": [
       "webhooks"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -15085,14 +15582,16 @@
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time that the webhook was created."
     },
     {
      "name": "enabled",
      "required": false,
      "type": {
       "text": "boolean"
-     }
+     },
+     "description": "A Boolean value that indicates whether the webhook is enabled."
     },
     {
      "name": "eventTypes",
@@ -15102,28 +15601,32 @@
       "types": [
        "WebhookEventType"
       ]
-     }
+     },
+     "description": "The event types that the webhook subscribes to. See for possible values."
     },
     {
      "name": "name",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The name of the webhook."
     },
     {
      "name": "updatedDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time that the webhook was last updated."
     },
     {
      "name": "url",
      "required": false,
      "type": {
       "text": "uri"
-     }
+     },
+     "description": "The URL that receives webhook event notifications."
     }
    ]
   },
@@ -15141,7 +15644,8 @@
       "types": [
        "Webhook.Relationships.Deliveries"
       ]
-     }
+     },
+     "description": "The deliveries associated with this webhook."
     }
    ]
   },
@@ -15159,7 +15663,8 @@
       "types": [
        "RelationshipLinks"
       ]
-     }
+     },
+     "description": "Navigational links to the related deliveries."
     }
    ]
   },
@@ -15177,7 +15682,8 @@
       "types": [
        "WebhookCreateRequest.Data"
       ]
-     }
+     },
+     "description": "The resource data for the new webhook."
     }
    ]
   },
@@ -15195,7 +15701,8 @@
       "types": [
        "WebhookCreateRequest.Data.Attributes"
       ]
-     }
+     },
+     "description": "The attributes for the new webhook."
     },
     {
      "name": "type",
@@ -15205,7 +15712,8 @@
      },
      "allowedValues": [
       "webhooks"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -15220,7 +15728,8 @@
      "required": true,
      "type": {
       "text": "boolean"
-     }
+     },
+     "description": "A Boolean value that indicates whether the webhook is enabled."
     },
     {
      "name": "eventTypes",
@@ -15230,28 +15739,32 @@
       "types": [
        "WebhookEventType"
       ]
-     }
+     },
+     "description": "The event types that the webhook subscribes to. See for possible values."
     },
     {
      "name": "name",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The name of the webhook."
     },
     {
      "name": "secret",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The secret for the webhook. The API doesn\u2019t return this value in responses."
     },
     {
      "name": "url",
      "required": true,
      "type": {
       "text": "uri"
-     }
+     },
+     "description": "The URL that receives webhook event notifications."
     }
    ]
   },
@@ -15269,7 +15782,8 @@
       "types": [
        "WebhookDelivery"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "included",
@@ -15279,7 +15793,8 @@
       "types": [
        "WebhookEvent"
       ]
-     }
+     },
+     "description": "Related resources included in the response."
     },
     {
      "name": "links",
@@ -15289,7 +15804,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -15299,7 +15815,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   },
@@ -15317,14 +15834,16 @@
       "types": [
        "WebhookDelivery.Attributes"
       ]
-     }
+     },
+     "description": "The resource\u2019s attributes."
     },
     {
      "name": "id",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "relationships",
@@ -15334,7 +15853,8 @@
       "types": [
        "WebhookDelivery.Relationships"
       ]
-     }
+     },
+     "description": "Navigational links to related data and resource linkages."
     },
     {
      "name": "type",
@@ -15344,7 +15864,8 @@
      },
      "allowedValues": [
       "webhookDeliveries"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -15359,7 +15880,8 @@
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time that the delivery was created."
     },
     {
      "name": "deliveryState",
@@ -15371,21 +15893,24 @@
       "SUCCEEDED",
       "FAILED",
       "PENDING"
-     ]
+     ],
+     "description": "The state of the delivery. Possible values: SUCCEEDED, FAILED, PENDING."
     },
     {
      "name": "errorMessage",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "A message that describes the error if the delivery failed."
     },
     {
      "name": "redelivery",
      "required": false,
      "type": {
       "text": "boolean"
-     }
+     },
+     "description": "A Boolean value that indicates whether the delivery is a redelivery."
     },
     {
      "name": "request",
@@ -15395,7 +15920,8 @@
       "types": [
        "WebhookDelivery.Attributes.Request"
       ]
-     }
+     },
+     "description": "Information about the request that was sent to the webhook URL."
     },
     {
      "name": "response",
@@ -15405,14 +15931,16 @@
       "types": [
        "WebhookDelivery.Attributes.Response"
       ]
-     }
+     },
+     "description": "Information about the response that the webhook URL returned."
     },
     {
      "name": "sentDateTime",
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time that the delivery was sent."
     }
    ]
   },
@@ -15427,7 +15955,8 @@
      "required": false,
      "type": {
       "text": "uri"
-     }
+     },
+     "description": "The URL that the request was sent to."
     }
    ]
   },
@@ -15442,14 +15971,16 @@
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The body of the response."
     },
     {
      "name": "httpStatusCode",
      "required": false,
      "type": {
       "text": "integer"
-     }
+     },
+     "description": "The HTTP status code of the response."
     }
    ]
   },
@@ -15467,7 +15998,8 @@
       "types": [
        "WebhookDelivery.Relationships.Event"
       ]
-     }
+     },
+     "description": "The webhook event that the delivery sent."
     }
    ]
   },
@@ -15485,7 +16017,8 @@
       "types": [
        "WebhookDelivery.Relationships.Event.Data"
       ]
-     }
+     },
+     "description": "The type and ID of the related event."
     },
     {
      "name": "links",
@@ -15495,7 +16028,8 @@
       "types": [
        "RelationshipLinks"
       ]
-     }
+     },
+     "description": "Navigational links to the related event."
     }
    ]
   },
@@ -15510,7 +16044,8 @@
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "type",
@@ -15520,7 +16055,8 @@
      },
      "allowedValues": [
       "webhookEvents"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -15538,7 +16074,8 @@
       "types": [
        "WebhookDeliveryCreateRequest.Data"
       ]
-     }
+     },
+     "description": "The resource data for the new delivery."
     }
    ]
   },
@@ -15556,7 +16093,8 @@
       "types": [
        "WebhookDeliveryCreateRequest.Data.Relationships"
       ]
-     }
+     },
+     "description": "The relationships you include in the request."
     },
     {
      "name": "type",
@@ -15566,7 +16104,8 @@
      },
      "allowedValues": [
       "webhookDeliveries"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -15584,7 +16123,8 @@
       "types": [
        "WebhookDeliveryCreateRequest.Data.Relationships.Template"
       ]
-     }
+     },
+     "description": "The existing delivery that the new delivery is based on."
     }
    ]
   },
@@ -15602,7 +16142,8 @@
       "types": [
        "WebhookDeliveryCreateRequest.Data.Relationships.Template.Data"
       ]
-     }
+     },
+     "description": "The type and ID of the related delivery."
     }
    ]
   },
@@ -15617,7 +16158,8 @@
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "type",
@@ -15627,7 +16169,8 @@
      },
      "allowedValues": [
       "webhookDeliveries"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -15645,7 +16188,8 @@
       "types": [
        "WebhookDelivery"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "included",
@@ -15655,7 +16199,8 @@
       "types": [
        "WebhookEvent"
       ]
-     }
+     },
+     "description": "Related resources included in the response."
     },
     {
      "name": "links",
@@ -15665,7 +16210,8 @@
       "types": [
        "DocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     }
    ]
   },
@@ -15683,14 +16229,16 @@
       "types": [
        "WebhookEvent.Attributes"
       ]
-     }
+     },
+     "description": "The resource\u2019s attributes."
     },
     {
      "name": "id",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "type",
@@ -15700,7 +16248,8 @@
      },
      "allowedValues": [
       "webhookEvents"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -15715,7 +16264,8 @@
      "required": false,
      "type": {
       "text": "date-time"
-     }
+     },
+     "description": "The date and time that the event was created."
     },
     {
      "name": "eventType",
@@ -15725,21 +16275,24 @@
       "types": [
        "WebhookEventType"
       ]
-     }
+     },
+     "description": "The type of event. See for possible values."
     },
     {
      "name": "isPingEvent",
      "required": false,
      "type": {
       "text": "boolean"
-     }
+     },
+     "description": "A Boolean value that indicates whether the event is a ping event."
     },
     {
      "name": "payload",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The payload of the event."
     }
    ]
   },
@@ -15754,7 +16307,8 @@
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "type",
@@ -15764,7 +16318,8 @@
      },
      "allowedValues": [
       "webhookPings"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -15782,7 +16337,8 @@
       "types": [
        "WebhookPingCreateRequest.Data"
       ]
-     }
+     },
+     "description": "The resource data for the new ping."
     }
    ]
   },
@@ -15800,7 +16356,8 @@
       "types": [
        "WebhookPingCreateRequest.Data.Relationships"
       ]
-     }
+     },
+     "description": "The relationships you include in the request."
     },
     {
      "name": "type",
@@ -15810,7 +16367,8 @@
      },
      "allowedValues": [
       "webhookPings"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -15828,7 +16386,8 @@
       "types": [
        "WebhookPingCreateRequest.Data.Relationships.Webhook"
       ]
-     }
+     },
+     "description": "The webhook to send the ping to."
     }
    ]
   },
@@ -15846,7 +16405,8 @@
       "types": [
        "WebhookPingCreateRequest.Data.Relationships.Webhook.Data"
       ]
-     }
+     },
+     "description": "The type and ID of the related webhook."
     }
    ]
   },
@@ -15861,7 +16421,8 @@
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The opaque resource ID that uniquely identifies the resource."
     },
     {
      "name": "type",
@@ -15871,7 +16432,8 @@
      },
      "allowedValues": [
       "webhooks"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -15889,7 +16451,8 @@
       "types": [
        "WebhookPing"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -15899,7 +16462,8 @@
       "types": [
        "DocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     }
    ]
   },
@@ -15917,7 +16481,8 @@
       "types": [
        "Webhook"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -15927,7 +16492,8 @@
       "types": [
        "DocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     }
    ]
   },
@@ -15945,7 +16511,8 @@
       "types": [
        "WebhookUpdateRequest.Data"
       ]
-     }
+     },
+     "description": "The resource data with updated attributes."
     }
    ]
   },
@@ -15963,14 +16530,16 @@
       "types": [
        "WebhookUpdateRequest.Data.Attributes"
       ]
-     }
+     },
+     "description": "The attributes to update."
     },
     {
      "name": "id",
      "required": true,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The unique identifier of the webhook to update."
     },
     {
      "name": "type",
@@ -15980,7 +16549,8 @@
      },
      "allowedValues": [
       "webhooks"
-     ]
+     ],
+     "description": "The resource type."
     }
    ]
   },
@@ -15995,7 +16565,8 @@
      "required": false,
      "type": {
       "text": "boolean"
-     }
+     },
+     "description": "A Boolean value that indicates whether the webhook is enabled."
     },
     {
      "name": "eventTypes",
@@ -16005,28 +16576,32 @@
       "types": [
        "WebhookEventType"
       ]
-     }
+     },
+     "description": "The event types that the webhook subscribes to. See for possible values."
     },
     {
      "name": "name",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The name of the webhook."
     },
     {
      "name": "secret",
      "required": false,
      "type": {
       "text": "string"
-     }
+     },
+     "description": "The secret for the webhook. The API doesn\u2019t return this value in responses."
     },
     {
      "name": "url",
      "required": false,
      "type": {
       "text": "uri"
-     }
+     },
+     "description": "The URL that receives webhook event notifications."
     }
    ]
   },
@@ -16044,7 +16619,8 @@
       "types": [
        "Webhook"
       ]
-     }
+     },
+     "description": "The resource data."
     },
     {
      "name": "links",
@@ -16054,7 +16630,8 @@
       "types": [
        "PagedDocumentLinks"
       ]
-     }
+     },
+     "description": "Navigational links that include the self-link."
     },
     {
      "name": "meta",
@@ -16064,7 +16641,8 @@
       "types": [
        "PagingInformation"
       ]
-     }
+     },
+     "description": "Paging information."
     }
    ]
   }

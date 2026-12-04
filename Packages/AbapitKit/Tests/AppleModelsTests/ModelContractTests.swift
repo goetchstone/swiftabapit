@@ -157,6 +157,16 @@ struct ModelContractTests {
         #expect(filter["allowedValues"] as? [String] == state)
     }
 
+    /// `MdmServer.Attributes.serverType` is a plain string whose values Apple lists only in the property's description
+    /// ("The type of device management service: MDM, APPLE_CONFIGURATOR, APPLE_MDM. Read only."): `ServiceType` is held to it.
+    @Test func aServicesTypesAreTheOnesItsDescriptionLists() throws {
+        let properties = (Self.objects["MdmServer.Attributes"] as? [String: Any])?["properties"] as? [[String: Any]] ?? []
+        let description = try #require(properties.first { $0["name"] as? String == "serverType" }?["description"] as? String)
+        let colon = try #require(description.range(of: ": "))
+        let listed = description[colon.upperBound...].prefix { $0 != "." }.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        #expect(listed.count >= 2 && Set(listed) == Set(Self.raw(ServiceType.self)), "Apple lists \(listed), the enum has \(Self.raw(ServiceType.self))")
+    }
+
     static func example(_ name: String, scope: String = "business") throws -> Document {
         try Document.parse(Data(contentsOf: Fixtures.docc.appending(path: "\(scope)/\(name).response.json")))
     }

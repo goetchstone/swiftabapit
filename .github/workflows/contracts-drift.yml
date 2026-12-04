@@ -1,9 +1,13 @@
 name: Contracts drift
 
 # Weekly: re-crawl Apple's DocC JSON for the Apple Business and Apple School Manager APIs and, when the
-# manifest in Contracts/apple/ no longer matches, open an issue with the diff (plan §3.10). An issue, not a
-# PR: a contract change is read by a person and ported deliberately (new user/group writes, app licensing,
+# manifest in Contracts/apple/ no longer matches, say so in an issue (plan §3.10). An issue, not a PR: a
+# contract change is read by a person and ported deliberately (new user/group writes, app licensing,
 # new enum values). The crawler fetches only developer.apple.com and treats every page as data.
+#
+# One open issue at a time, and it always says the latest drift: a crawl whose diff the open issue hasn't
+# reported yet is added to it as a comment (failure-log 2026-12-04: Business 2.8 landed while the 2.7 issue
+# was open, and the run opened no second issue, said nothing on the first, and passed).
 
 on:
   schedule:
@@ -25,36 +29,60 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Keep the committed manifests to compare with
+        run: |
+          mkdir -p "$RUNNER_TEMP/before"
+          cp Contracts/apple/*.json "$RUNNER_TEMP/before/"
       - name: Crawl Apple's docs
         run: python3 -I -B scripts/apple_contracts.py --out Contracts/apple --examples Tests/Fixtures/docc
-      - name: Open an issue when the contract moved
+      - name: Report the drift in an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/drift_report.sh
+
+  # Nothing else watches the profile schemas (Contracts/device-management/): the pin is the operator's decision,
+  # so this only says when Apple's release branch has moved past it, and which profile schemas changed.
+  profile-schemas:
+    name: Profile schema pin
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Say when apple/device-management has a release past the pin
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add -A Contracts Tests/Fixtures/docc
-          if git diff --cached --quiet; then
-            echo "No drift."
+          pin="$(sed -n 's/^COMMIT = "\([0-9a-f]\{40\}\)".*/\1/p' scripts/device_management_schemas.py)"
+          if [ -z "$pin" ]; then
+            echo "::error::scripts/device_management_schemas.py has no COMMIT pin"
+            exit 1
+          fi
+          head="$(gh api repos/apple/device-management/commits/release --jq .sha)"
+          if [ "$head" = "$pin" ]; then
+            echo "The pin is the release branch's head."
             exit 0
           fi
+          short="$(printf '%s' "$head" | cut -c1-8)"
+          release="$(gh api repos/apple/device-management/commits/release --jq '.commit.message | split("\n")[0]')"
           {
-            echo "The weekly crawl of Apple's DocC JSON no longer matches \`Contracts/apple/\`."
+            echo "apple/device-management's release branch is at \`${head}\` (${release}); \`scripts/device_management_schemas.py\` pins \`${pin}\`."
+            echo
+            echo "Profile schemas changed since the pin:"
             echo
             echo '```'
-            git diff --cached --stat
+            gh api "repos/apple/device-management/compare/${pin}...${head}" --jq '.files[] | select(.filename | startswith("mdm/profiles/")) | "\(.status) +\(.additions) -\(.deletions) \(.filename)"'
             echo '```'
             echo
-            echo '<details><summary>Manifest diff (first 400 lines)</summary>'
-            echo
-            echo '```diff'
-            git diff --cached -- Contracts | head -400
-            echo '```'
-            echo '</details>'
-            echo
-            echo "Port it deliberately: regenerate with \`scripts/apple_contracts.py\`, then update models, stubs and the contract tests (plan §3.10)."
+            echo "Moving the pin is the operator's decision (docs/domains/contracts.md, \"To do common tasks here\")."
           } > body.md
-          title="Apple API contract drift ($(date -u +%Y-%m-%d))"
-          if gh issue list --state open --search "Apple API contract drift in:title" --json number --jq '.[0].number' | grep -q .; then
-            echo "An open drift issue already exists; not opening another."
+          open="$(gh issue list --state open --search "Profile schema pin ${short} in:title" --json number --jq '.[0].number // empty')"
+          if [ -z "$open" ]; then
+            gh issue create --title "Profile schema pin: apple/device-management is at ${short} (${release})" --body-file body.md
           else
-            gh issue create --title "$title" --body-file body.md
+            echo "Issue #${open} already reports ${short}."
           fi

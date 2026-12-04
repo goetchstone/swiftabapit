@@ -13,6 +13,7 @@ re-run that finds nothing new changes nothing):
 
     Contracts/apple/business-<version>.json   endpoints, objects, enums
     Contracts/apple/school-<version>.json
+    Contracts/apple/guides.json               the words of Apple's three guides the code is written from (GUIDES)
     Tests/Fixtures/docc/<scope>/<slug>.response.json   each JSON example, as Apple wrote it (key order kept)
     Tests/Fixtures/docc/<scope>/<slug>.request.json    each JSON request body found in an example
     .../<slug>.request.2.json, .3, ...                 the second and later examples of the same kind on a page
@@ -41,6 +42,46 @@ from pathlib import Path
 HOST = "developer.apple.com"
 DATA = f"https://{HOST}/tutorials/data"
 ROOTS = {"business": "applebusinessapi", "school": "appleschoolmanagerapi"}
+# Apple's guides sit under another documentation root, which the crawl of ROOTS never reaches. The code is written from
+# three of them: the changelog (new versions, deprecations and removals are announced there), the OAuth guide (the
+# token URL, the assertion's audience and lifetime, the scopes: ClientAssertion, TokenBroker) and the webhook guide (the
+# payloads WebhookTests holds). Their words are kept, so a change to any of them is drift.
+GUIDE_ROOT = "apple-school-and-business-manager-api"
+GUIDES = ("apple-school-manager-and-apple-business-api-changelog",
+          "implementing-oauth-for-the-apple-school-manager-and-apple-business-api",
+          "understanding-apple-business-api-webhook-events")
+# Apple's sample tokens and digests (a JWT's parts, an HMAC, a base64 or PEM body) are long unbroken runs: kept out of
+# the repo, where a secret scanner would read them as real. A run is 50 or more of letters, digits and `_ . -`, and
+# it is written "(sample)" only when it looks like a token: all hex digits with at least one digit (a digest), or holding
+# an upper-case letter, a lower-case letter and a digit (a JWT part). A hyphenated URL slug is words, so it stays. A
+# longer run that also holds `/` and a `+` or ends in `=` is base64 (a PEM body): the whole of it is judged. Without
+# `+` or `=` a `/` ends a run, so a URL such as https://host/v1/orgDevices/XABC123DEF4 is never mistaken for one.
+SAMPLE_BASE64 = re.compile(r"[A-Za-z0-9_.\-+/]{50,}={0,2}")
+SAMPLE = re.compile(r"[A-Za-z0-9_.\-]{50,}")
+
+
+def _token_like(run: str) -> bool:
+    digit = any(c.isdigit() for c in run)
+    if digit and re.fullmatch(r"[0-9A-Fa-f]+", run):
+        return True
+    if digit and any(c.islower() for c in run) and any(c.isupper() for c in run):
+        return True
+    return digit and "+" in run
+
+
+def scrub(text: str) -> str:
+    def plain(text: str) -> str:
+        return SAMPLE.sub(lambda m: "(sample)" if _token_like(m.group(0)) else m.group(0), text)
+
+    def base64(m: re.Match) -> str:
+        run = m.group(0)
+        if "+" in run or run.endswith("="):
+            return "(sample)" if _token_like(run) else run
+        return plain(run)
+
+    return SAMPLE_BASE64.sub(base64, text)
+
+
 MAX_PAGES = 1500          # per root; both roots are a few hundred pages today
 MAX_BYTES = 4 * 1024 * 1024
 DELAY = 0.05              # be gentle with Apple's CDN
@@ -97,6 +138,84 @@ def prose(content) -> str:
     """A paragraph list's text, whitespace collapsed."""
     parts = [text_of(block.get("inlineContent")) for block in content or [] if isinstance(block, dict)]
     return re.sub(r"\s+", " ", " ".join(parts)).strip()
+
+
+def discussion_of(sections) -> str:
+    """An endpoint page's prose outside its examples: the rules Apple states only in words (a deadline's limit, what a
+    delete refuses, how filters combine). Paragraphs and table cells, in page order; headings, code listings and the
+    example tabs are left out."""
+    parts = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("type") in ("codeListing", "heading") or "tabs" in node:
+                return
+            if node.get("type") == "paragraph":
+                parts.append(text_of(node.get("inlineContent")))
+                return
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(sections)
+    return re.sub(r"\s+", " ", " ".join(part for part in parts if part)).strip()
+
+
+def guide_text(page: dict) -> list[str]:
+    """A guide's words in page order: one entry per heading (`# `), paragraph or table cell, and per line of a code
+    listing. A link is written as the title of the page it names."""
+    references = page.get("references") or {}
+    lines = []
+
+    def words(tokens) -> str:
+        out = []
+        for token in tokens or []:
+            if not isinstance(token, dict):
+                continue
+            if token.get("type") == "reference":
+                target = references.get(token.get("identifier")) or {}
+                out.append(str(target.get("title") or token.get("identifier") or ""))
+            elif "inlineContent" in token:
+                out.append(words(token["inlineContent"]))
+            elif isinstance(token.get("text"), str):
+                out.append(token["text"])
+            elif isinstance(token.get("code"), str):
+                out.append(token["code"])
+        return "".join(out)
+
+    def walk(node):
+        if isinstance(node, dict):
+            kind = node.get("type")
+            if kind == "heading":
+                lines.append("# " + str(node.get("text", "")))
+            elif kind == "paragraph":
+                text = re.sub(r"\s+", " ", words(node.get("inlineContent"))).strip()
+                if text:
+                    lines.append(scrub(text))
+            elif kind == "codeListing":
+                lines.extend(scrub(str(line)) for line in node.get("code", []))
+            else:
+                for value in node.values():
+                    walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(page.get("primaryContentSections", []))
+    return lines
+
+
+def guides() -> dict:
+    """The three guides' titles and words. A guide that is gone stops the run: Apple moved or removed it."""
+    found = {}
+    for slug in GUIDES:
+        page = fetch(f"/documentation/{GUIDE_ROOT}/{slug}")
+        if page is None:
+            raise SystemExit(f"the guide {slug} is gone from /documentation/{GUIDE_ROOT}: find where it went and update GUIDES")
+        found[slug] = {"title": page.get("metadata", {}).get("title", ""), "text": guide_text(page)}
+    return {"source": f"https://{HOST}/documentation/{GUIDE_ROOT}", "generator": "scripts/apple_contracts.py", "guides": found}
 
 
 def type_of(type_tokens) -> dict:
@@ -173,8 +292,13 @@ def parse_page(page: dict, slug: str) -> tuple[str, dict]:
         record["abstract"] = re.sub(r"\s+", " ", abstract).strip()
     if meta.get("platforms"):
         record["introducedAt"] = meta["platforms"][0].get("introducedAt")
-        if meta["platforms"][0].get("deprecated"):
+        # DocC marks a deprecation as `deprecated: true` or, with a version, as `deprecatedAt`.
+        if meta["platforms"][0].get("deprecated") or meta["platforms"][0].get("deprecatedAt"):
             record["deprecated"] = True
+        if meta["platforms"][0].get("deprecatedAt"):
+            record["deprecatedAt"] = meta["platforms"][0].get("deprecatedAt")
+    if page.get("deprecationSummary"):
+        record["deprecationSummary"] = prose(page.get("deprecationSummary"))
 
     if "restEndpoint" in by_kind:
         tokens = by_kind["restEndpoint"][0].get("tokens", [])
@@ -204,6 +328,9 @@ def parse_page(page: dict, slug: str) -> tuple[str, dict]:
                 responses.append({"status": item.get("status"), "reason": item.get("reason", ""),
                                   "type": type_of(item.get("type"))})
         record["responses"] = sorted(responses, key=lambda r: r["status"] or 0)
+        discussion = discussion_of(by_kind.get("content", []))
+        if discussion:
+            record["discussion"] = discussion
         return "endpoint", record
 
     if "properties" in by_kind:
@@ -214,6 +341,12 @@ def parse_page(page: dict, slug: str) -> tuple[str, dict]:
                 entry.update(constraints(item.get("attributes")))
                 if item.get("deprecated"):
                     entry["deprecated"] = True
+                for extra in ("readOnly", "introducedVersion"):
+                    if item.get(extra) is not None:
+                        entry[extra] = item.get(extra)
+                text = prose(item.get("content"))
+                if text:
+                    entry["description"] = text
                 props.append(entry)
         record["properties"] = sorted(props, key=lambda p: p["name"] or "")
         return "object", record
@@ -313,6 +446,10 @@ def main() -> int:
         path = args.out / f"{scope}-{result['version']}.json"
         path.write_text(json.dumps(result, indent=1, sort_keys=False, ensure_ascii=True) + "\n")
         print(f"{scope}: {result['counts']} → {path}", file=sys.stderr)
+    if not args.scope:
+        path = args.out / "guides.json"
+        path.write_text(json.dumps(guides(), indent=1, sort_keys=False, ensure_ascii=True) + "\n")
+        print(f"guides: {len(GUIDES)} → {path}", file=sys.stderr)
     return 0
 
 

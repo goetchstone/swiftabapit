@@ -273,7 +273,7 @@ These rows follow D4. The full matrix is in Appendix C.
   - no OpenAPI spec;
   - School has no people, classes, rosters or locations endpoints.
 
-  The contract drift job (§3.10) flags any of these the day Apple documents it.
+  The contract drift job (§3.10) reports any of these within a week of Apple documenting it (the crawl is weekly).
 - **Apps and Books (VPP) licences** are a separate API. One content token binds to one MDM, so
   driving it from this app would revoke Mosyle's licences. Out of scope; show only the blueprint
   `appLicenseDeficient` flag.
@@ -340,7 +340,7 @@ SwiftAbapit/                          (D1)
   Packages/AbapitApp/                 the screen models' package: AbapitKit's public API only, as the app sees it
     Sources/AppModels/                @MainActor screen models (orgs, devices, inspector)
     Tests/AppModelsTests/             invariant 8's screen-model tests
-  Contracts/apple/                    business-2.8.json, school-1.8.json (generated, committed; §3.10)
+  Contracts/apple/                    business-2.8.json, school-1.8.json, guides.json (generated, committed; §3.10)
   Contracts/device-management/        profiles-27.0.json (generated from apple/device-management; masking test now, validation Phase 5)
   Tests/Fixtures/                     parity/ (golden from frozen abapit), docc/ (Apple examples),
                                       recorded/ (scrubbed live), demo/
@@ -682,7 +682,8 @@ Apple publishes no OpenAPI spec, but its DocC pages are machine-readable JSON
   - every endpoint the client calls exists in the manifest with the same method and params;
   - every `fields[…]` value we send is allowed.
 - **Drift job**: a weekly scheduled GitHub workflow re-runs the crawler and opens an issue (not a PR)
-  with the diff. Its first job is to detect user/group writes and app licensing when Apple ships them.
+  that names what moved; a later crawl that finds a drift the open issue hasn't reported adds it as a comment
+  (failure-log 2026-12-04). Its first job is to detect user/group writes and app licensing when Apple ships them.
 - **Mosyle**: no machine-readable docs exist.
   - `Contracts/mosyle/operations.json` is hand-written from Appendix C, with a source per row.
   - Recorded, scrubbed live responses back each read.
@@ -1371,7 +1372,8 @@ Guard shapes before implementing** (SwiftGamGui unattended-workflow rule).
   - the planner (golden parity, including "already assigned" and "not assigned to this service"
     no-ops and unknown serials);
   - a precondition re-read through linkage or the server's device relationships;
-  - a bounded activity tracker (status/subStatus);
+  - a bounded activity tracker (status/subStatus), its two enums held to the descriptions of
+    `OrgDeviceActivity.Attributes` in the contract;
   - `downloadUrl` opens in the browser.
 - **Write probes** in one exemption file. They run only on a Permissions click, and a test guards
   that. One per write category of §3.4.4, the webhooks' among them (Business 2.8): `POST /v1/webhooks` with a body Apple
