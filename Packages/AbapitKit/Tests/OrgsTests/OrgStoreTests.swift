@@ -124,6 +124,14 @@ struct OrgStoreTests {
         #expect(profile.learnedReadsPerMinute == 42.5)
     }
 
+    /// A rate read from the file is held to the same rule as one set in code: a hand-edited or damaged `orgs.json`
+    /// can carry what the setter refuses (a review found the getter's guard had no test).
+    @Test(arguments: ["1e999", "-1e999", "-3", "0", "0.0"])
+    func aRateReadFromTheFileIsFiniteAndPositiveOrNone(text: String) {
+        let profile = OrgProfile(raw: ["id": .string("a"), "name": .string("A"), "learned_reads_per_minute": .number(text)])
+        #expect(profile.learnedReadsPerMinute == 0, "\(text)")
+    }
+
     @Test func aFileFromANewerVersionIsNeverWrittenOver() throws {
         let dir = try Self.folder()
         defer { try? FileManager.default.removeItem(at: dir) }
