@@ -30,6 +30,8 @@ jobs:
             echo "::error::a key, a secret store or a local-only file is tracked"
             exit 1
           fi
+      - name: No private key outside the throwaway test keys
+        run: bash scripts/check_keys.sh
       - name: Scripts parse
         run: |
           python3 -m py_compile scripts/*.py

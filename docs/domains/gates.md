@@ -34,6 +34,7 @@ mutant manifests).
   never writes, a scripting definition, `InfoPlist.*` files, a symlink, and a nested app in `MacOS`.
 - `Fuzz/AbapitFuzz.swift`, `Fuzz/corpus/`, `Fuzz/abapit.dict`, `scripts/fuzz.sh` — CI's `fuzz (libFuzzer)` job, on Linux: the pure modules compiled as one module; an input's first byte picks the target, and a failed property traps.
 - `scripts/check_graph.py`, `scripts/check_text.py` — the manifest SwiftPM evaluates; invisible characters.
+- `scripts/check_keys.sh` — refuses a PEM private-key header in a tracked or staged file outside the four that hold throwaway test keys; CI's hygiene job runs it. A key in an untracked file is not seen, and CI sees a key only after it was pushed.
 - `scripts/check_graph_selftest.py`, `scripts/check_text_selftest.py` — those two checks' standing mutants:
   15 changed manifests, one for each refusal the graph check can print (`scripts/test.sh`), and 14 files in
   temporary repositories, one for each clause of `invisible` (CI's hygiene job). The text check's file also holds
