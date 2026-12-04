@@ -4,7 +4,7 @@ import JSONAPI
 // Apple's value sets, each checked against Contracts/apple/business-2.8.json by AppleModelsTests. Fields the
 // contract types as plain strings (productFamily, status, purchaseSourceType, serverType) are open enums all the
 // same: the device list's filters (Business 2.7, School 1.8) name the first three's values in their descriptions, which
-// `ModelContractTests` holds them to; `serverType` takes its values from the plan's Appendix A and Apple's examples.
+// `ModelContractTests` holds them to; `serverType` lists its values in its own property description, held the same way.
 
 /// `OrgDevice`'s `productFamily`: the values `filter[productFamily]` lists ("Mac, iPhone, iPad, iPod, AppleTV, Watch,
 /// and Vision"). `iPod` came with that list (2.7): the plan's Appendix A, written from Apple's examples, lacked it. Also
@@ -52,7 +52,7 @@ public enum ServiceStatus: String, KnownValues {
     case active = "ACTIVE", inactive = "INACTIVE", deleted = "DELETED"
 }
 
-/// The `serverType` values Apple documents in its examples and Appendix A.
+/// The `serverType` values Apple lists in the description of `MdmServer.Attributes.serverType` (`ModelContractTests`).
 public enum ServiceType: String, KnownValues {
     case mdm = "MDM", appleConfigurator = "APPLE_CONFIGURATOR", appleMDM = "APPLE_MDM"
 }

@@ -7,7 +7,9 @@ invariant 10).
 **Owns invariant(s):** #10 (forward-compatible decoding), and the "stub lies" rule's source of truth.
 
 **Enforcement home:** `ContractManifestTests` (Phase 0: counts, shapes, examples parse); per-model contract
-tests (Phases 1–2); the weekly `Contracts drift` workflow (an issue with the diff), for Apple's DocC only.
+tests (Phases 1–2); the weekly `Contracts drift` workflow, for Apple's DocC and three of Apple's guides: an issue that
+names what moved, and a comment on it when a later crawl finds a drift it hasn't reported. `DriftWorkflowTests` holds the
+workflow's shape.
 
 ## Files
 
@@ -15,7 +17,17 @@ tests (Phases 1–2); the weekly `Contracts drift` workflow (an issue with the d
   over HTTPS; every page is data (JSON-parsed, capped at 4 MiB, at most 1,500 pages per root).
 - `Contracts/apple/business-2.8.json`, `school-1.8.json` — endpoints (method, path, parameters with
   `allowedValues`/`maximum`, body, status codes, which examples exist), objects (properties) and enums
-  (possible values). Sorted, no timestamps: a re-run that finds nothing new changes nothing.
+  (possible values). Sorted, no timestamps: a re-run that finds nothing new changes nothing. Since 2026-12-04 also
+  what Apple says only in words: each object property's `description`, an endpoint's `discussion` (its paragraphs and
+  table cells, without headings and examples), and `deprecatedAt` and `deprecationSummary` when Apple marks a deprecation
+  (none today).
+- `Contracts/apple/guides.json` — the words of three guides Apple keeps under another doc root
+  (`/documentation/apple-school-and-business-manager-api/`): the changelog, the OAuth guide and the webhook events
+  guide. One entry per heading, paragraph or code line; every unbroken run of 50 or more token characters is written
+  `(sample)`, so Apple's sample tokens stay out of the repo. A guide that is gone stops the crawl.
+- `scripts/contract_summary.py` — what moved between two manifests, by name (the version, endpoints, parameters, status
+  codes, objects, properties, enum values). The drift job puts its output in the issue. Standard library only; reads two
+  local files.
 - `Tests/Fixtures/docc/<scope>/<slug>.{request,response}.json` — every JSON example Apple wrote.
 - `Contracts/mosyle/operations.json` — hand-written in Phase 7 from the plan's Appendix C, a source per row.
 - `scripts/device_management_schemas.py` and `Contracts/device-management/profiles-27.0.json`: every MDM profile
@@ -35,10 +47,15 @@ tests (Phases 1–2); the weekly `Contracts drift` workflow (an issue with the d
     `describedAsSecret` key on `secrets` or `notSecret`, and the counts and SHA-256 recomputed from the payloads. The
     detail is in [apple-reads.md](apple-reads.md) ("What `ProfileText` masks"). Phase 5 adds the custom-setting
     validation the plan names.
-  - No drift job watches it: `contracts-drift.yml` crawls Apple's DocC, not this repository. The pin is the operator's
-    decision; the release branch is at Release-v27.2 (2026-10-27, one profile schema changed: the SSO payload gains
+  - The drift workflow's second job (`Profile schema pin`, since 2026-12-04) compares the pin with the head of
+    apple/device-management's release branch each week and opens one issue per new head, listing the profile schemas
+    that changed. It never moves the pin: that is the operator's decision. Keep that issue open until the pin moves (a
+    closed one is opened again the next week). The release branch is at Release-v27.2 (2026-10-27, one profile schema changed: the SSO payload gains
     `AlwaysUseLoginUI` and an `AdditionalHTTPHeaders` dictionary, whose values the header rule masks).
-- `.github/workflows/contracts-drift.yml` — weekly, opens one issue at a time.
+- `.github/workflows/contracts-drift.yml` — weekly. One open drift issue at a time. Its body names what moved
+  (`contract_summary.py`) and carries a fingerprint of the diff; a crawl whose diff the open issue hasn't reported is
+  added to it as a comment; the whole diff is in the run's summary. Until 2026-12-04 a run that found an open issue said
+  nothing (failure-log 2026-12-04). A second job watches the profile-schema pin.
 
 ## How it works
 
@@ -84,10 +101,16 @@ School example files (61 and 17 before). The crawl took two and a half minutes. 
   enum's contract test allows the documented gaps, listed in the test, never silently.
 - **A value set can live in prose.** The device filters' values are only in their descriptions, so the enums are held to
   the text ("Possible values: A, B, and C"); a rewording breaks that test before it lets a value through unseen.
-- **Apple's guides aren't crawled.** The webhook payloads' shape and types come from "Understanding webhook events"
-  (`/documentation/apple-school-and-business-manager-api/…`, another doc root), read through the crawler's `fetch` on
-  2026-11-11 and copied into `WebhookTests` as Apple's five examples. The drift job doesn't watch it: re-read it when
-  `WebhookEventType` moves.
+- **An object property's value set can live in prose too**: `MdmServer.Attributes.serverType` ("MDM, APPLE_CONFIGURATOR,
+  APPLE_MDM"), and `OrgDeviceActivity.Attributes.status` and `subStatus` ("Possible values: …"). The contract keeps each
+  property's `description` since 2026-12-04; `ModelContractTests` holds `ServiceType` to it, and Phase 4 holds the
+  activity enums to theirs.
+- **Apple's guides are another doc root** (`/documentation/apple-school-and-business-manager-api/…`), which the crawl of
+  the two API roots never reaches. Three are kept by name in `Contracts/apple/guides.json` and watched by the drift job
+  since 2026-12-04: the changelog (Apple announces versions, deprecations and removals there), the OAuth guide (the token
+  URL, the assertion's audience and lifetime, the scopes) and "Understanding webhook events". No other guide is watched.
+  The webhook payloads' shape and types were copied from the third into `WebhookTests` as Apple's five examples on
+  2026-11-11: re-read it when a drift issue shows that guide changed.
 - Apple's Create-a-Configuration example sends `com.apple.airplay.security` with `PLATFORM_IOS`, which the
   device-management schema marks tvOS-only (plan §2.1): examples are inputs, not truths.
 - Some list endpoints have no example (`GET /v1/auditEvents`, `/v1/blueprints`, `/v1/configurations`,

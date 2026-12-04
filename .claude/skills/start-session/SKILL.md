@@ -10,7 +10,10 @@ Scale it to the task: a question needs none of this; a change in `Packages/Abapi
 1. **Where is the tree?** `git log --oneline -8`, `git status`, `git worktree list`. The session-start
    hook's digest has the branch, last commit and dirty count. Another branch in flight? Work in a new
    `git worktree` (`.claude/worktrees/<slug>`), so nobody's checkout changes under them (SwiftGamGui
-   RULE-FEEDBACK 2026-10-08).
+   RULE-FEEDBACK 2026-10-08). Then the open issues:
+   `GH_TOKEN="$(gh auth token --user goetchstone)" gh issue list --repo goetchstone/swiftabapit --state open`. A drift
+   issue means Apple's API has moved past `Contracts/apple/`: read it and its comments before any work on an API
+   client, a model or a stub (failure-log 2026-12-04).
 2. **Is the toolchain sane?**
    - `scripts/test.sh` — a green baseline before you change anything.
    - `xcodebuild` failing to load a plug-in after an OS update means `sudo xcodebuild -runFirstLaunch`
