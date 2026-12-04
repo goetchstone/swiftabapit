@@ -23,11 +23,15 @@ struct ViewWiringTests {
         #expect(code.contains("privatefuncsave(){saving=trueproblem=nilletdraft=draftletchoice=clientChoiceTask{defer{saving=false}"))
     }
 
-    /// PR 17's credential review: a Test's result belongs to the credentials it read, and an edit may have changed them.
-    /// So every result goes when the Mosyle editor closes.
-    @Test func aTestResultGoesWhenTheMosyleEditorCloses() throws {
+    /// PR 17's credential review, and failure-log 2026-12-04: a Test's result belongs to the credentials it read. `OrgsModel`
+    /// holds it and forgets it when a save or a removal of its org ends (`TestResultTests`); the view keeps no copy of its
+    /// own, and each Test takes its org's epoch before it reads, so an answer read with the old credentials is dropped.
+    @Test func settingsTestResultsLiveInTheOrgsModel() throws {
         let code = try Self.code("App/Screens/SettingsView.swift")
-        #expect(code.contains(".sheet(item:$editingMosyle,onDismiss:{testResult=[:];"))
+        #expect(!code.contains("@Stateprivatevartest"), "a view-only copy of the Test result")
+        #expect(code.components(separatedBy: "letepoch=orgs.testEpoch(for:profile.id)").count - 1 == 2)
+        #expect(code.components(separatedBy: "orgs.record(test:").count - 1 == 4)
+        #expect(code.components(separatedBy: "orgs.testResults[profile.id]").count - 1 == 2)
     }
 
     /// Commit baa84f9: clicking the Serial header sorts as text, so the column carries the lexical comparator. Without it

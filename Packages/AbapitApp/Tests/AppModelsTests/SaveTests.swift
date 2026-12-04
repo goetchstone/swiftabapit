@@ -499,3 +499,121 @@ struct SaveTests {
         #expect(try await world.vault.inventory()["b"]?.contains(.appleKey) == true)
     }
 }
+
+/// Settings' Test result lives in `OrgsModel`, where a test can hold it to the credentials it read (failure-log 2026-12-04,
+/// "a Test result outlived the account it tested"): the view's own copy stayed under an Apple org after its account was
+/// edited, and a Test still reading when the Mosyle editor closed could write its answer afterwards.
+@MainActor
+@Suite("Settings' Test result", .serialized)
+struct TestResultTests {
+    /// A Test of `org` that read and answered "Connected" now.
+    static func said(_ world: World, _ org: String) {
+        world.orgs.record(test: "Connected", for: org, since: world.orgs.testEpoch(for: org))
+    }
+
+    /// An Apple org's edit forgets what Test said about it, and keeps what Test said about the other org.
+    @Test func anAppleSaveForgetsThatOrgsResultOnly() async throws {
+        let world = try await World.make()
+        Self.said(world, "a")
+        Self.said(world, "b")
+        var draft = OrgDraft(world.orgs.store["b"]!)
+        draft.keyID = "00000000-0000-4000-8000-0000000000b9"
+        try await world.orgs.save(draft, key: World.imported(P256.Signing.PrivateKey()), editing: "b")
+        #expect(world.orgs.testResults == ["a": "Connected"])
+    }
+
+    /// A Mosyle org's edit forgets what Test said about it, and keeps what Test said about an Apple org.
+    @Test func aMosyleSaveForgetsThatOrgsResultOnly() async throws {
+        let world = try await World.make(mosyle: true)
+        Self.said(world, "a")
+        Self.said(world, "m")
+        try await world.orgs.saveMosyle(MosyleOrgTests.newSet(try #require(world.orgs.store["m"])), editing: "m")
+        #expect(world.orgs.testResults == ["a": "Connected"])
+    }
+
+    /// A save its checks refuse forgets the result too: the operator's rule is every save, so no path is left to reason about.
+    @Test func aSaveTheChecksRefuseForgetsTheResult() async throws {
+        let world = try await World.make(mosyle: true)
+        Self.said(world, "b")
+        Self.said(world, "m")
+        var draft = OrgDraft(world.orgs.store["b"]!)
+        draft.clientID = World.clientID("a")
+        await #expect(throws: OrgsModel.SaveFailure.self) { try await world.orgs.save(draft, key: nil, editing: "b") }
+        let partial = MosyleDraft(name: "Mosyle m", accessToken: "only-the-token", editing: try #require(world.orgs.store["m"]))
+        await #expect(throws: OrgsModel.SaveFailure.self) { try await world.orgs.saveMosyle(partial, editing: "m") }
+        #expect(world.orgs.testResults["b"] == nil)
+        #expect(world.orgs.testResults["m"] == nil)
+    }
+
+    /// A refused credential write takes the stored set with it (PR 17's review): "Connected" was said with that set, so it
+    /// goes, for a Mosyle set and for an Apple key.
+    @Test func aCredentialWriteTheKeychainRefusesForgetsTheResult() async throws {
+        let world = try await World.make(mosyle: true)
+        Self.said(world, "b")
+        Self.said(world, "m")
+        world.keychain.failNext(.write, with: errSecUserCanceled)
+        await #expect(throws: OrgsModel.SaveFailure.self) {
+            try await world.orgs.saveMosyle(MosyleOrgTests.newSet(try #require(world.orgs.store["m"])), editing: "m")
+        }
+        world.store.failNext(.storeKey, with: errSecUserCanceled)
+        await #expect(throws: OrgsModel.SaveFailure.self) {
+            try await world.orgs.save(OrgDraft(world.orgs.store["b"]!), key: World.imported(P256.Signing.PrivateKey()), editing: "b")
+        }
+        #expect(world.orgs.testResults["m"] == nil)
+        #expect(world.orgs.testResults["b"] == nil)
+    }
+
+    /// A removal forgets the result, and so does one the Keychain refuses part-way: it may have taken the key Test read with.
+    @Test func aRemovalForgetsTheResultEvenWhenRefused() async throws {
+        let world = try await World.make()
+        Self.said(world, "a")
+        Self.said(world, "b")
+        world.store.failNext(.delete, with: errSecInteractionNotAllowed)
+        await #expect(throws: VaultError.self) { try await world.orgs.remove("a", deleteSecrets: true) }
+        try await world.orgs.remove("b", deleteSecrets: true)
+        #expect(world.orgs.testResults.isEmpty)
+    }
+
+    /// A Test that was reading when its org was saved or removed says nothing afterwards: it read the old credentials. The
+    /// next Test, started after the save, is recorded.
+    @Test func aTestThatReadBeforeASaveOrARemovalIsDropped() async throws {
+        let world = try await World.make()
+        let beforeSave = world.orgs.testEpoch(for: "b")
+        var draft = OrgDraft(world.orgs.store["b"]!)
+        draft.name = "Renamed"
+        try await world.orgs.save(draft, key: nil, editing: "b")
+        world.orgs.record(test: "Connected", for: "b", since: beforeSave)
+        #expect(world.orgs.testResults["b"] == nil)
+        Self.said(world, "b")
+        #expect(world.orgs.testResults["b"] == "Connected")
+
+        let beforeRemoval = world.orgs.testEpoch(for: "b")
+        try await world.orgs.remove("b", deleteSecrets: true)
+        world.orgs.record(test: "Connected", for: "b", since: beforeRemoval)
+        #expect(world.orgs.testResults["b"] == nil)
+    }
+
+    /// A Test that started while a save was inside its Keychain write may have read either set: it is dropped too, because
+    /// the result is forgotten when the save ends, not when it starts.
+    @Test func aTestThatStartedDuringASaveIsDropped() async throws {
+        let world = try await World.make(mosyle: true)
+        world.keychain.holdNextWrite()
+        let saving = Task { try await world.orgs.saveMosyle(MosyleOrgTests.newSet(try #require(world.orgs.store["m"])), editing: "m") }
+        await eventually("the edit inside its Keychain write") { world.keychain.writesWaiting == 1 }
+        let during = world.orgs.testEpoch(for: "m")
+        world.keychain.releaseWriteHold()
+        _ = try await saving.value
+        world.orgs.record(test: "Connected", for: "m", since: during)
+        #expect(world.orgs.testResults["m"] == nil)
+    }
+
+    /// Another org's save or removal doesn't drop a Test of this org that was reading meanwhile.
+    @Test func anotherOrgsSaveKeepsThisOrgsTest() async throws {
+        let world = try await World.make(mosyle: true)
+        let before = world.orgs.testEpoch(for: "a")
+        try await world.orgs.saveMosyle(MosyleOrgTests.newSet(try #require(world.orgs.store["m"])), editing: "m")
+        try await world.orgs.remove("b", deleteSecrets: true)
+        world.orgs.record(test: "Connected", for: "a", since: before)
+        #expect(world.orgs.testResults["a"] == "Connected")
+    }
+}
