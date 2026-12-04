@@ -37,6 +37,12 @@ ENCODED_HEADER = base64.b64encode(header("").encode()).decode()[:14]
 P256_PREFIX = base64.b64encode(
     bytes.fromhex("308187020100301306072a8648ce3d020106082a8648ce3d030107046d306b0201010420")
 ).decode()
+# The 150-byte PKCS#8 form an Apple .p8 is believed to hold, and the start of a headerless SEC1 EC key.
+P256_150_PREFIX = base64.b64encode(
+    bytes.fromhex("308193020100301306072a8648ce3d020106082a8648ce3d030107047930770201010420")
+).decode()
+SEC1_START = base64.b64encode(bytes.fromhex("30770201010420")).decode()[:8]
+BASE = Path(".")  # set in main(): one temporary directory holds every case and is removed at the end
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -45,7 +51,7 @@ def git(cwd: Path, *args: str) -> str:
 
 def build(extra: dict[str, str], pinned_text: str = "x\n") -> tuple[Path, Path]:
     """A repository with the four pinned files (each holding one header line), `extra` files, all staged."""
-    root = Path(tempfile.mkdtemp())
+    root = Path(tempfile.mkdtemp(dir=BASE))
     git(root, "init", "-q")
     for name in PINNED:
         (root / name).parent.mkdir(parents=True, exist_ok=True)
@@ -85,6 +91,13 @@ def refused(name: str, root: Path, script: Path, names: list[str], secrets: list
 
 
 def main() -> int:
+    with tempfile.TemporaryDirectory() as base:
+        global BASE
+        BASE = Path(base)
+        return cases()
+
+
+def cases() -> int:
     root, script = build({"docs/clean.md": "nothing to see\n"})
     code, out = run(root, script)
     expect("a clean file and the pinned throwaway files pass", code == 0, f"exit={code}")
@@ -97,6 +110,18 @@ def main() -> int:
     refused("a base64 header start is refused", root, script, ["docs/a.md"], [ENCODED_HEADER])
     root, script = build({"docs/a.md": f"{P256_PREFIX}AAAA\n"})
     refused("an Apple P-256 PKCS#8 body is refused", root, script, ["docs/a.md"], [P256_PREFIX])
+
+    root, script = build({"docs/a.md": f"{P256_150_PREFIX}AAAA\n"})
+    refused("an Apple 150-byte PKCS#8 body is refused", root, script, ["docs/a.md"], [P256_150_PREFIX])
+    root, script = build({"docs/a.md": f"{SEC1_START}AAAA\n"})
+    refused("a headerless SEC1 EC body start is refused", root, script, ["docs/a.md"], [SEC1_START])
+
+    root, script = build({})
+    with open(root / PINNED[0], "a") as f:
+        f.write(header("EC") + "\nREALKEYMATERIAL\n")
+    git(root, "add", PINNED[0])
+    (root / PINNED[0]).write_text(header("EC") + "\nx\n")
+    refused("a key appended to a pinned file, staged, then restored in the working tree, fails the pin (the index)", root, script, PINNED, ["REALKEYMATERIAL"])
 
     root, script = build({"docs/a.md": f"{header('EC')}\n"})
     (root / "docs/a.md").write_text("clean again\n")
