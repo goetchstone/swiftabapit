@@ -50,9 +50,38 @@ GUIDE_ROOT = "apple-school-and-business-manager-api"
 GUIDES = ("apple-school-manager-and-apple-business-api-changelog",
           "implementing-oauth-for-the-apple-school-manager-and-apple-business-api",
           "understanding-apple-business-api-webhook-events")
-# Apple's sample tokens and digests (a JWT's parts, an HMAC) are long unbroken runs: kept out of the repo, where a
-# secret scanner would read them as real.
+# Apple's sample tokens and digests (a JWT's parts, an HMAC, a base64 or PEM body) are long unbroken runs: kept out of
+# the repo, where a secret scanner would read them as real. A run is 50 or more of letters, digits and `_ . -`, and
+# it is written "(sample)" only when it looks like a token: all hex digits with at least one digit (a digest), or holding
+# an upper-case letter, a lower-case letter and a digit (a JWT part). A hyphenated URL slug is words, so it stays. A
+# longer run that also holds `/` and a `+` or ends in `=` is base64 (a PEM body): the whole of it is judged. Without
+# `+` or `=` a `/` ends a run, so a URL such as https://host/v1/orgDevices/XABC123DEF4 is never mistaken for one.
+SAMPLE_BASE64 = re.compile(r"[A-Za-z0-9_.\-+/]{50,}={0,2}")
 SAMPLE = re.compile(r"[A-Za-z0-9_.\-]{50,}")
+
+
+def _token_like(run: str) -> bool:
+    digit = any(c.isdigit() for c in run)
+    if digit and re.fullmatch(r"[0-9A-Fa-f]+", run):
+        return True
+    if digit and any(c.islower() for c in run) and any(c.isupper() for c in run):
+        return True
+    return digit and "+" in run
+
+
+def scrub(text: str) -> str:
+    def plain(text: str) -> str:
+        return SAMPLE.sub(lambda m: "(sample)" if _token_like(m.group(0)) else m.group(0), text)
+
+    def base64(m: re.Match) -> str:
+        run = m.group(0)
+        if "+" in run or run.endswith("="):
+            return "(sample)" if _token_like(run) else run
+        return plain(run)
+
+    return SAMPLE_BASE64.sub(base64, text)
+
+
 MAX_PAGES = 1500          # per root; both roots are a few hundred pages today
 MAX_BYTES = 4 * 1024 * 1024
 DELAY = 0.05              # be gentle with Apple's CDN
@@ -164,9 +193,9 @@ def guide_text(page: dict) -> list[str]:
             elif kind == "paragraph":
                 text = re.sub(r"\s+", " ", words(node.get("inlineContent"))).strip()
                 if text:
-                    lines.append(SAMPLE.sub("(sample)", text))
+                    lines.append(scrub(text))
             elif kind == "codeListing":
-                lines.extend(SAMPLE.sub("(sample)", str(line)) for line in node.get("code", []))
+                lines.extend(scrub(str(line)) for line in node.get("code", []))
             else:
                 for value in node.values():
                     walk(value)

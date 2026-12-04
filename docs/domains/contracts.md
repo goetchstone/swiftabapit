@@ -24,10 +24,14 @@ workflow's shape.
 - `Contracts/apple/guides.json` — the words of three guides Apple keeps under another doc root
   (`/documentation/apple-school-and-business-manager-api/`): the changelog, the OAuth guide and the webhook events
   guide. One entry per heading, paragraph or code line; every unbroken run of 50 or more token characters is written
-  `(sample)`, so Apple's sample tokens stay out of the repo. A guide that is gone stops the crawl.
+  `(sample)` when it looks like a token (a digest, a JWT part, base64), so Apple's sample tokens stay out of the repo;
+  a hyphenated slug or a URL stays (`scrub` in the generator). A guide that is gone stops the crawl.
 - `scripts/contract_summary.py` — what moved between two manifests, by name (the version, endpoints, parameters, status
-  codes, objects, properties, enum values). The drift job puts its output in the issue. Standard library only; reads two
-  local files.
+  codes, objects, properties, enum values, and the words that moved: abstract, introducedAt, a parameter's or response's
+  type). The drift job puts its output in the issue. Standard library only; reads two local files.
+- `scripts/drift_report.sh` — the drift job's report step, kept in a file so `scripts/drift_report_selftest.py` (run by
+  `DriftWorkflowTests`) can run it against a stand-in `gh`. Only issues and comments by `github-actions` count as a
+  report, and a body is cut at 60,000 bytes (GitHub refuses over 65,536 characters).
 - `Tests/Fixtures/docc/<scope>/<slug>.{request,response}.json` — every JSON example Apple wrote.
 - `Contracts/mosyle/operations.json` — hand-written in Phase 7 from the plan's Appendix C, a source per row.
 - `scripts/device_management_schemas.py` and `Contracts/device-management/profiles-27.0.json`: every MDM profile
@@ -49,8 +53,9 @@ workflow's shape.
     validation the plan names.
   - The drift workflow's second job (`Profile schema pin`, since 2026-12-04) compares the pin with the head of
     apple/device-management's release branch each week and opens one issue per new head, listing the profile schemas
-    that changed. It never moves the pin: that is the operator's decision. Keep that issue open until the pin moves (a
-    closed one is opened again the next week). The release branch is at Release-v27.2 (2026-10-27, one profile schema changed: the SSO payload gains
+    that changed. It never moves the pin: that is the operator's decision. The job opens an issue only when none is open for
+    that head, so closing it does not end it: while the pin is behind, a new issue is created every week. Staying on the
+    current pin therefore means a weekly reminder; the way to stop it is to move the pin (or leave the issue open). The release branch is at Release-v27.2 (2026-10-27, one profile schema changed: the SSO payload gains
     `AlwaysUseLoginUI` and an `AdditionalHTTPHeaders` dictionary, whose values the header rule masks).
 - `.github/workflows/contracts-drift.yml` — weekly. One open drift issue at a time. Its body names what moved
   (`contract_summary.py`) and carries a fingerprint of the diff; a crawl whose diff the open issue hasn't reported is

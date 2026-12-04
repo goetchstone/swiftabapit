@@ -29,5 +29,8 @@
   - `DriftWorkflowTests` (four tests) reads the workflow, the generator's pin and the regenerated manifests; it fails on
     the workflow as it was.
   - `start-session` lists open issues before any API work; `add-api-operation` says to read descriptions and discussions.
-  - Still unproven: the workflow's comment path has run only in a simulation with a stand-in `gh`. Its first real run
-    with an open issue is the proof.
+  - The report step is `scripts/drift_report.sh`; `scripts/drift_report_selftest.py` runs it against a stand-in `gh`
+    (create, comment, no comment, the fingerprint as the diff's sha256, a stranger's issue or comment that does not silence
+    it, a body cut under GitHub's 65,536-character limit). A review had swapped the branches and hard-coded the fingerprint
+    while string checks still passed; this is why the step is run, not read.
+  - Still unproven: the step has not yet run against GitHub itself. Its first real run with an open issue is the proof.

@@ -11,23 +11,37 @@ struct DriftWorkflowTests {
         try String(contentsOf: Fixtures.repoRoot.appending(path: path), encoding: .utf8)
     }
 
-    @Test func aDriftTheOpenIssueHasntReportedIsAddedToIt() throws {
+    /// The report step is `scripts/drift_report.sh`, and the workflow runs that file. Its behaviour is run, not read:
+    /// the self-test runs the step in a temporary repository with a stand-in `gh` (a drift the open issue hasn't
+    /// reported is commented, one it has isn't, the fingerprint is the diff's sha256, a stranger's text doesn't silence
+    /// it, a large report is cut under GitHub's limit), and runs `contract_summary.py` and the generator's scrub.
+    @Test func theReportStepDoesWhatItSaysWhenRun() throws {
         let workflow = try Self.text(".github/workflows/contracts-drift.yml")
-        // Each drift has a fingerprint, written into what is posted and looked for in what was posted before.
-        #expect(workflow.contains("drift-fingerprint: ${fingerprint}"))
-        #expect(workflow.contains("gh issue view \"$open\" --json body,comments"))
-        #expect(workflow.contains("gh issue comment \"$open\" --body-file body.md"))
-        #expect(workflow.contains("gh issue create --title \"$title\" --body-file body.md"))
+        #expect(workflow.contains("run: bash scripts/drift_report.sh"))
         // The branch that swallowed 2.8.
         #expect(!workflow.contains("not opening another"))
+        let process = Process()
+        process.executableURL = URL(filePath: "/usr/bin/env")
+        process.arguments = ["python3", "-I", "-B", "scripts/drift_report_selftest.py"]
+        process.currentDirectoryURL = Fixtures.repoRoot
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = output
+        try process.run()
+        let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        process.waitUntilExit()
+        #expect(process.terminationStatus == 0, "\(text.split(separator: "\n").filter { $0.hasPrefix("FAIL") }.joined(separator: "\n"))")
     }
 
     @Test func theIssueNamesWhatMovedAndTheRunKeepsTheWholeDiff() throws {
-        let workflow = try Self.text(".github/workflows/contracts-drift.yml")
-        #expect(workflow.contains("python3 -I -B scripts/contract_summary.py \"$old\" \"$new\""))
-        #expect(workflow.contains("$GITHUB_STEP_SUMMARY"))
+        let script = try Self.text("scripts/drift_report.sh")
+        #expect(script.contains("contract_summary.py"))
+        #expect(script.contains("$GITHUB_STEP_SUMMARY"))
         // The first 400 lines of the diff said almost nothing: 84 `introducedAt` lines and five of the first change (issue #11).
-        #expect(!workflow.contains("head -400"))
+        #expect(!script.contains("head -400"))
+        // Only the job's own issues and comments count as a report, and the body stays under GitHub's limit.
+        #expect(script.contains("--author app/github-actions"))
+        #expect(script.contains("BODY_LIMIT=60000"))
         #expect(FileManager.default.fileExists(atPath: Fixtures.repoRoot.appending(path: "scripts/contract_summary.py").path))
     }
 

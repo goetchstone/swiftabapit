@@ -47,15 +47,20 @@ def summary(old: dict, new: dict) -> list[str]:
         pb = {f"{p.get('in')}:{p.get('name')}": p for p in b.get("parameters", [])}
         moved("parameter", set(pa), set(pb), lines, "    ")
         for key in sorted(set(pa) & set(pb)):
-            for field in ("allowedValues", "maximum", "minimum", "required", "description", "deprecated"):
+            for field in ("type", "allowedValues", "maximum", "minimum", "required", "description", "deprecated"):
                 if pa[key].get(field) != pb[key].get(field):
                     if field == "allowedValues":
                         moved(f"{key} value", set(pa[key].get(field) or []), set(pb[key].get(field) or []), lines, "    ")
                     else:
                         lines.append(f"    ~ parameter {key} {field}: {pa[key].get(field)!r} -> {pb[key].get(field)!r}")
-        moved("status", {str(r.get("status")) for r in a.get("responses", [])},
-              {str(r.get("status")) for r in b.get("responses", [])}, lines, "    ")
-        for field in ("title", "slug", "baseURL", "deprecated", "deprecatedAt", "deprecationSummary", "examples", "discussion", "body"):
+        ra = {str(r.get("status")): r for r in a.get("responses", [])}
+        rb = {str(r.get("status")): r for r in b.get("responses", [])}
+        moved("status", set(ra), set(rb), lines, "    ")
+        for code in sorted(set(ra) & set(rb)):
+            for field in ("type", "reason"):
+                if ra[code].get(field) != rb[code].get(field):
+                    lines.append(f"    ~ status {code} {field}: {ra[code].get(field)!r} -> {rb[code].get(field)!r}")
+        for field in ("title", "slug", "abstract", "introducedAt", "baseURL", "deprecated", "deprecatedAt", "deprecationSummary", "examples", "discussion", "body"):
             if a.get(field) != b.get(field):
                 shown = f"{a.get(field)!r} -> {b.get(field)!r}" if field != "body" else "changed"
                 lines.append(f"    ~ {field}: {shown}")
@@ -74,10 +79,10 @@ def summary(old: dict, new: dict) -> list[str]:
                 qb = {p.get("name"): p for p in b[name].get("properties", [])}
                 moved("property", set(qa), set(qb), lines, "    ")
                 for key in sorted(set(qa) & set(qb), key=str):
-                    for field in ("type", "required", "allowedValues", "deprecated", "readOnly", "description"):
+                    for field in ("type", "required", "allowedTypes", "allowedValues", "maximum", "minimum", "deprecated", "readOnly", "description"):
                         if qa[key].get(field) != qb[key].get(field):
                             lines.append(f"    ~ property {key} {field}: {qa[key].get(field)!r} -> {qb[key].get(field)!r}")
-            for field in ("deprecated", "deprecatedAt", "deprecationSummary"):
+            for field in ("abstract", "introducedAt", "deprecated", "deprecatedAt", "deprecationSummary"):
                 if a[name].get(field) != b[name].get(field):
                     lines.append(f"    ~ {field}: {a[name].get(field)!r} -> {b[name].get(field)!r}")
             if lines:
