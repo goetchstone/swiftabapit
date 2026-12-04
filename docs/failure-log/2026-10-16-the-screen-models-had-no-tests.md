@@ -100,3 +100,7 @@
   `SecretStore` wrapper the tests built, package API) became `MemoryStore.holdNextKey()`, public and debug-only.
 - **Prevention:** a boundary the compiler can hold is not given to a scan. `scripts/check_graph.py` checks both
   manifests, and `scripts/test.sh` runs both suites.
+
+## Backfilled 2026-12-04: `baa84f9`
+
+- `baa84f9` (2026-10-16, before the Phase 1b review) fixed three defects its author saw in CI's screenshots of the unmerged Phase 1b: the Devices table sorted serials numerically (DEMO1... before DEMO03...), the Activation Lock row showed Apple's raw `NONE`, and the Apple test harness's limiter slept on the real clock (4.6 s to 0.2 s). It was a `fix:` commit with no entry and no `no-failure-log:` reason, and it added no test at the time. Tests for the serial sort and the lock holder's words came later: see failure-log 2026-12-03, "A commit said each fix had a test, and four fixes in the app target had none".

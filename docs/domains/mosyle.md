@@ -235,6 +235,9 @@ collectors follow Phase 3's store (`docs/domains/logs-stream.md`).
   passed on other tests' lines; big-integer serials, a lower-case `ok`, the stub's column trim and empty `os`, a 599
   login and the lenient end-of-list beside an empty list were unpinned. The session became the checked door, the
   scans read code (`SwiftCode`), and each has a test that kills its mutant.
+- failure-log 2026-10-16, "Mosyle users and groups kept every raw field" (Phase 7a review L1 and L4): the parity
+  notes below. Two low mutants still survive: the Logs sort by UTF-16 code units, and a group's raw field over the
+  computed one.
 
 ## Parity notes (MosyleModels)
 - **Users and groups pass an allowlist too** (Phase 7a review L1, invariant 11): `MosyleAdapter.userAttributes` and
