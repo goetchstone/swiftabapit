@@ -14,7 +14,8 @@ Act on the items your diff touches.
 2. **Read before you wrote.** Verify claims against the code, the SDK's `.swiftinterface` and
    `Contracts/apple/*.json` — not memory.
 3. **Hygiene**: `python3 -I scripts/check_text.py` (no invisible or bidirectional characters: an editing
-   tool once decoded `\u200b` into the character itself) and `.claude/hooks/private-terms-check.sh`.
+   tool once decoded `\u200b` into the character itself), `.claude/hooks/private-terms-check.sh`, and
+   `bash scripts/check_keys.sh` (no private key outside the throwaway test keys; it reads the index too).
 4. **Docs follow code in the same commit**: the area's runbook; a failure-log entry for a regression
    (the hook blocks a `fix:` commit without one); the plan's phase Status for a closed item.
 

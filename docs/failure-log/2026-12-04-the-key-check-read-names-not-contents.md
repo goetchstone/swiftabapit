@@ -1,0 +1,7 @@
+# 2026-12-04 — The key check read names, not contents
+
+- **Symptom:** a review found that a private key committed under any name but `*.pem`, `*.p8` or `*.p12` would raise nothing. `Tests/Fixtures/parity/private_keys.json` has held complete throwaway PEM keys since 8889c8b and GitHub raised 0 alerts.
+- **Cause:** the `hygiene` job's tracked-file step greps file names. GitHub's "Generic patterns" secret-scanning setting is not offered for this repository (the call to enable it was accepted and the setting stayed disabled), and no provider pattern covers an Apple API key. So `scripts/check_keys.sh` is the only content check for a private key.
+- **Why not caught:** the plan named secret scanning with push protection as the backstop and nobody tested it with a key.
+- **Fix:** `scripts/check_keys.sh`, run by the `hygiene` job: it reads the working tree and the index, matches a PEM private-key header and two base64 forms of an Apple key, prints file names only, and pins the matching lines of the four excluded throwaway-key files by hash so a real key appended to one fails. `scripts/check_keys_selftest.py` runs it in temporary repositories.
+- **Prevention:** `WorkflowTests.hygieneRunsThePrivateKeyCheck` (the step exists, exactly, with nothing that disables it) and the self-test; the script fails closed when `git grep` errors. It does not see an untracked, unstaged file, UTF-16, gzip, a `.ppk` or a split header, and CI sees a key only after it was pushed.
