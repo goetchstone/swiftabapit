@@ -40,6 +40,8 @@ jobs:
         run: python3 -I scripts/check_text.py
       - name: The text check and the secret-name grep refuse what they must
         run: python3 -I scripts/check_text_selftest.py
+      - name: The private-key check refuses what it must
+        run: python3 -I scripts/check_keys_selftest.py
 
   macos:
     # GitHub's xcode-27 image: macOS 27 + Xcode 27, what the app targets. No signing team here, so the app
