@@ -105,6 +105,11 @@ org editor's save).
 - **Apple's device examples said `purchaseSourceUid` where its field list says `purchaseSourceId`** until 2.7 fixed
   them. The view always read the documented name; `ModelContractTests.knownUnread` is empty now, so a gap that comes back
   fails the example test until it is listed with its reason.
+- **`AppleClient.appleCare(_:)` drops `Page.truncated`** (it reads through the private `all(_:)`), so the device
+  inspector's coverage panel can't say a coverage list was cut at the page cap. Reachable only past 200 pages
+  (`AppleClient.defaultPageCap`) of one device's coverage, so it was left as it is; the gap was noted in code only until
+  now. The acceptance pass and the snapshot sweep walk `appleCarePages(_:)` and say `truncated`. A session's proposal,
+  not the operator's decision: if coverage ever pages for real, return the flag and say it in the panel.
 - **Assumed, check live (Phase 1 live check):**
   - `GET orgDevices/{id}/relationships/assignedServer` for an unassigned device: the stub answers 404 as the
     full read does (abapit saw that live); the client takes 404 or `{"data": null}` alike.
