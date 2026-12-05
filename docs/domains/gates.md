@@ -226,3 +226,13 @@ mutant manifests).
   -timeout=10`, so long inputs are tried (the first never passed 366 bytes). Together they take about 4 minutes of the
   job's 20.
 - **A new parser of pasted or API text in a pure module:** append its function to `targets` in `Fuzz/AbapitFuzz.swift` (never insert: an index is a seed's first byte), add a seed in `Fuzz/corpus/` whose first byte is that index, and see CI's fuzz job go red on a deliberate `fatalError()` in it. A crash the job finds is a finding (`post-failure`), never a property to loosen. Not fuzzed: `ProfileText.init`, whose property-list reader is Foundation's and differs on Linux.
+
+## The fuzz container pin
+
+- .github/workflows/ci.yml pins the fuzz job's image as swift:6.4@sha256:<digest>. Nothing updates the digest:
+  Dependabot's github-actions ecosystem reads uses: lines only, never a job's container image.
+- Refresh it whenever a Dependabot PR for .github is merged, and when CI's Xcode moves to a new Swift 6.4.x.
+  Read the tag's current digest (no Docker needed):
+  curl -fsS https://hub.docker.com/v2/repositories/library/swift/tags/6.4 | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["digest"])'
+- Put that value after swift:6.4@ in a PR that changes nothing else. The PR's own fuzz (libFuzzer) job is the proof.
+  Never drop the digest or change the tag in that PR.
