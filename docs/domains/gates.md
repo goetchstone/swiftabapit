@@ -200,6 +200,14 @@ mutant manifests).
   read, a `UserDefaults` read, `@AppStorage`). The check reads ObjC selector names and C imports, which a
   Foundation rewrite could move.
 
+## Deferred: CodeQL for Swift
+`.github/workflows/codeql.yml` analyses `actions` and `python` only: CodeQL's Swift extractor stops at Swift 6.3
+and the app builds with 6.4 (checked 2026-12-05; SECURITY.md says so). At each Dependabot PR for
+`github/codeql-action`, read https://codeql.github.com/docs/codeql-overview/supported-languages-and-frameworks/ .
+When the Swift row includes 6.4: add `swift` to the workflow's matrix on a macOS runner (CodeQL's Swift analysis
+needs macOS), ask the operator to add `Analyze (swift)` to the required checks of the `main: PR gate` ruleset, and
+take the bullet out of SECURITY.md.
+
 ## To do common tasks here
 - **A new guarded API:** add the needle to its `RouteTests` list and its spellings to `ScannerTests`. Then
   check the scan fails with one use added in the package and one in `App/`.

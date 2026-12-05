@@ -62,3 +62,8 @@ model rules are not built yet, so no test guards them yet.
   live-verification table, and rehearse anything unproven on a scratch device first.
 - abapit is provided **as-is under the MIT License, with no warranty**. You are responsible for what you
   run against your own organization.
+- **CodeQL does not analyse the Swift code** (as of 2026-12-05). It analyses the workflows and the
+  dev-time Python scripts only: CodeQL supports Swift up to 6.3, and this app builds with Swift 6.4. The
+  Swift code is held by the compiler, the source-scan tests, `scripts/check_app.sh` and the libFuzzer job.
+- **One maintainer.** The gate on `main` is a pull request whose `ci-ok` and CodeQL checks passed; no
+  second person approves it. OpenSSF Scorecard reports that under Code-Review and Branch-Protection.
