@@ -33,7 +33,10 @@ workflow's shape.
   `DriftWorkflowTests`) can run it against a stand-in `gh`. Only issues and comments by `github-actions` count as a
   report, and a body is cut at 60,000 bytes (GitHub refuses over 65,536 characters).
 - `Tests/Fixtures/docc/<scope>/<slug>.{request,response}.json` — every JSON example Apple wrote.
-- `Contracts/mosyle/operations.json` — hand-written in Phase 7 from the plan's Appendix C, a source per row.
+- `Contracts/mosyle/operations.json` — hand-written, each part of a row citing the source that shows it: Mosyle's
+  in-console doc as the operator captured it (not public, not in this repo), the Postman collection, live use. Read the
+  source itself before citing it; the plan's Appendix C is a summary, not a source (failure-log 2026-12-09: rows written
+  from the summary cited sources that don't show them, and marked as guesses what the doc documents).
 - `scripts/device_management_schemas.py` and `Contracts/device-management/profiles-27.2.json`: every MDM profile
   payload in apple/device-management at the pinned `9e7fdbe2` (Release-v27.2). That is 127 payload files (121 payload
   types: `com.apple.MCX` is split over six files, `com.apple.extensiblesso` over two) and 2,324 keys, each with its

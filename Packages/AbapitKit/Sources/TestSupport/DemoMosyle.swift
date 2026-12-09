@@ -120,10 +120,11 @@ public enum DemoMosyle {
         }
         // A member Mosyle lists that the device list doesn't: shown by its UDID.
         stub.add(members: [("DEMO-UDID-RETIRED01", false)], toGroup: "DEMODG02")
-        stub.add(customAttributes: [["name": .string("Cost centre"), "id": .string("DEMOCA01"), "value": .string("Operations"), "source": .string("Manual")],
-                                    ["name": .string("Kiosk mode"), "id": .string("DEMOCA02"), "value": .string("No"), "source": .string("Manual")]], os: "ios")
-        stub.add(customAttributes: [["name": .string("Cost centre"), "id": .string("DEMOCA03"), "value": .string("Design"), "source": .string("Manual")],
-                                    ["name": .string("Warranty tier"), "id": .string("DEMOCA04"), "value": .string("AppleCare+"), "source": .string("Import")]],
+        // Under the field names Mosyle's own doc shows (Contracts/mosyle/operations.json).
+        stub.add(customAttributes: [["Name": .string("Cost centre"), "UniqueID": .string("DEMOCA01"), "Value": .string("Operations"), "Source": .string("Manual"), "OS": .string("ios")],
+                                    ["Name": .string("Kiosk mode"), "UniqueID": .string("DEMOCA02"), "Value": .string("No"), "Source": .string("Manual"), "OS": .string("ios")]], os: "ios")
+        stub.add(customAttributes: [["Name": .string("Cost centre"), "UniqueID": .string("DEMOCA03"), "Value": .string("Design"), "Source": .string("Manual"), "OS": .string("mac")],
+                                    ["Name": .string("Warranty tier"), "UniqueID": .string("DEMOCA04"), "Value": .string("AppleCare+"), "Source": .string("Import"), "OS": .string("mac")]],
                                    os: "mac")
         let actions = ["Signed in", "Updated profile \"Wi-Fi (office)\"", "Added devices to device group \"Loaner Macs\"", "Sent an OS update to 12 devices",
                        "Changed the Lab iPads restrictions", "Signed in", "Exported the device list", "Assigned a user to DEMOM0000002"]

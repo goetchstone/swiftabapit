@@ -197,12 +197,13 @@ public actor MosyleClient {
         return MosylePage(items: groups, truncated: truncated)
     }
 
-    /// Every platform's custom device attributes, one read each (not paged). The list may come under any of three names
-    /// (a guess each, `Assumed, check live`); anything else, an end status included, is an error, never an empty list.
+    /// Every platform's custom device attributes, one read each (not paged). The list is under `info`, beside a status
+    /// `OK` (Mosyle's own doc: `Contracts/mosyle/operations.json`); anything else, an end status included, is an error,
+    /// never an empty list.
     public func customAttributes() async throws -> MosyleRecords {
         var items: [Resource] = [], unread: [String] = []
         for os in MosyleRead.platforms {
-            let page = try Self.page(try await envelope(MosyleRead.customAttributes(os: os)), ["custom_device_attributes", "attributes", "info"], [])
+            let page = try Self.page(try await envelope(MosyleRead.customAttributes(os: os)), ["info"], [])
             guard case .rows(let rows) = page else { continue }
             for row in rows {
                 let (item, names) = MosyleAdapter.customAttribute(row, os: os)

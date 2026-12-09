@@ -120,14 +120,14 @@ public enum MosyleRead {
     }
 
     /// One platform's custom device attributes (`list_custom_device_attributes`). Its `os` sits beside the operation, not
-    /// in `options` (plan §2.2, Mosyle's own doc; a third-party client of Mosyle Manager sends it the same way). Not paged:
-    /// no source shows a page. Its answer's shape has no source here: docs/domains/mosyle.md, "Assumed, check live".
+    /// in `options` (Mosyle's own doc; live, an `os` in `options` answered `MISSING_DATA`). Not paged: no source shows a
+    /// page. Its answer is the doc's too: `Contracts/mosyle/operations.json`.
     public static func customAttributes(os: String) -> ReadRequest {
         read("/v1/devices", "list_custom_device_attributes", top: ["os": .string(os)])
     }
 
-    /// `security_compliance_status`, the device-group read's filter: its two values are a third-party client's (of Mosyle
-    /// Manager, which takes the same option); Mosyle Business's own doc names the option (plan §2.2).
+    /// `security_compliance_status`, the device-group read's filter: Mosyle Business's own doc names the option and its
+    /// two values (`Contracts/mosyle/operations.json`).
     public enum Compliance: String, Sendable, CaseIterable {
         case compliant, noncompliant
     }

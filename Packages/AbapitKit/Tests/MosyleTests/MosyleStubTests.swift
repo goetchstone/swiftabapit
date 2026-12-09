@@ -178,7 +178,7 @@ struct MosyleStubTests {
         #expect(try await Self.status(stub, path: "/v1/devices", headers: auth,
                                       body: #"{"operation": "list_custom_device_attributes", "options": {"os": "mac"}}"#) == "MISSING_DATA")
         #expect(try await Self.status(stub, path: "/v1/devices", headers: auth,
-                                      body: #"{"operation": "list_custom_device_attributes", "os": "mac"}"#) == nil, "the control")
+                                      body: #"{"operation": "list_custom_device_attributes", "os": "mac"}"#) == "OK", "the control: the doc's answer carries a status OK")
         #expect(try await Self.status(stub, path: "/v1/devicegroups", headers: auth, body: #"{"operation": "get_info", "options": {}}"#) == "MISSING_DATA")
         await #expect(throws: MosyleStub.StubFailure.self, "an unknown compliance value") {
             _ = try await Self.post(stub, path: "/v1/devicegroups", headers: auth,

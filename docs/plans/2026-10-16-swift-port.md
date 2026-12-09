@@ -685,7 +685,8 @@ Apple publishes no OpenAPI spec, but its DocC pages are machine-readable JSON
   that names what moved; a later crawl that finds a drift the open issue hasn't reported adds it as a comment
   (failure-log 2026-12-04). Its first job is to detect user/group writes and app licensing when Apple ships them.
 - **Mosyle**: no machine-readable docs exist.
-  - `Contracts/mosyle/operations.json` is hand-written from Appendix C, with a source per row.
+  - `Contracts/mosyle/operations.json` is hand-written from the sources Appendix C names, read themselves (Appendix C
+    is a summary, not a source), with a source per part of a row.
   - Recorded, scrubbed live responses back each read.
   - Write shapes come only from the official doc and the Postman collection.
   - The "lock_device posted to /variables" Postman bug is noted as untrusted.
