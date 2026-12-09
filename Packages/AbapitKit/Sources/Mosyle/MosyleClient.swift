@@ -230,6 +230,9 @@ public actor MosyleClient {
         return MosyleGroupMembers(name: group["name"]?.string, udids: udids)
     }
 
+    /// The admin log's page length, as the contract row `/v1/adminlogs#` gives it (`page_size` 50).
+    static let adminLogPageSize = 50
+
     /// The admin audit log for the last `days` days (1 to 365), today included: from 00:00:00 UTC of the first day to
     /// `now`, as epoch seconds, paged as Mosyle's doc says the log is (`Contracts/mosyle/operations.json`). The walk ends
     /// at an empty page, at a page Mosyle already sent (a tenant that ignores `page`: an entry carries a day, not a time,
@@ -238,9 +241,6 @@ public actor MosyleClient {
     /// missing or page-count `rows` would not say so. A repeat of a shorter page ends the log quietly.
     /// No source shows what the log answers past its last page, so a status there is an error, never the end. The largest
     /// `rows` Mosyle sent is kept beside the entries, so a cut list can be said.
-    /// The admin log's page length, as the contract row `/v1/adminlogs#` gives it (`page_size` 50).
-    static let adminLogPageSize = 50
-
     public func adminLogs(days: Int, now: Date = Date()) async throws -> MosyleRecords {
         let days = min(max(days, 1), 365)
         let end = max(Int(now.timeIntervalSince1970), 0)
