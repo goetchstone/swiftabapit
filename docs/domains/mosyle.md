@@ -315,8 +315,11 @@ collectors follow Phase 3's store (`docs/domains/logs-stream.md`).
 - **The Write tool decodes `\uXXXX` in a file's text** (it turned a JSON escape in a test into the letter itself:
   the "escape" case passed vacuously until the body's byte count gave it away). Write escapes through a script.
 - **`Authorization: Bearer ` with nothing after it is no token**, not the token "Bearer".
-- **Mosyle sends 50 rows a page whatever `page_size` asks** (abapit recorded `"page_size": 50`; it asked for 500 and
-  stopped at the first short page, losing every row past 50). The client never stops on a short page.
+- **Whether Mosyle honours `page_size` 500 is unsettled, and the client never stops on a short page.** The contract
+  gives the device list a `page_size` (default 50, no maximum) and the user groups 50 a page with no `page_size`;
+  nothing documents it for users or device groups. A device list asked with `page_size` 1 answered one row; no
+  response was recorded either way, and no live device list has held more than 50 rows. `MosyleStub` pages at 50
+  whatever is asked, the harder case, and at the size asked after `honourPageSize()`.
 - **A no-op `sleep` with the real clock makes `RateLimiter.acquire` spin** until real time refills the bucket (the
   first Mosyle tests took 12 s). Tests give the limiter a clock its sleep advances.
 - **Assumed, check live (Phase 7 live check):**
@@ -366,6 +369,7 @@ collectors follow Phase 3's store (`docs/domains/logs-stream.md`).
     status code and the header only, so another shape loses only detail.
   - `405 INVALID_METHOD` for a non-POST: plan §3.5 names the status; the body is the stub's choice.
   - Whether `rows` is the overall total or the page's count: the client doesn't rely on it; the page log line shows it.
+  - Whether each list honours `page_size` 500: the client asks for it and never relies on the answer.
   - Device groups answer with an object (`response.devicegroups`), as plan §3.5 says; users and user groups with
     the usual one-entry list.
   - The stub refuses a Logs Stream JWT on the business host and the reverse (its choice: two services, two logins).
