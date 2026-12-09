@@ -228,8 +228,10 @@ public actor MosyleClient {
         return MosyleGroupMembers(name: group["name"]?.string, udids: udids)
     }
 
-    /// The admin audit log for the last `days` days (1 to 365), today included, as UTC days: one read, not paged (no
-    /// source shows a page). Mosyle's `rows`, when sent, is kept beside the entries, so a cut list can be said.
+    /// The admin audit log for the last `days` days (1 to 365), today included, as UTC days: one read, not paged. Not yet
+    /// as the contract says: Mosyle's doc pages this log and gives its dates as epoch seconds (`Contracts/mosyle/
+    /// operations.json`, `/v1/adminlogs#`), so at most its first page is read (docs/domains/mosyle.md, "Assumed, check
+    /// live"). Mosyle's `rows`, when sent, is kept beside the entries, so a cut list can be said.
     public func adminLogs(days: Int, now: Date = Date()) async throws -> MosyleRecords {
         let days = min(max(days, 1), 365)
         let request = MosyleRead.adminLogs(start: Self.day(now.addingTimeInterval(-Double(days - 1) * 86_400)), end: Self.day(now))

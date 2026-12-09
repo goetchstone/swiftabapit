@@ -142,7 +142,9 @@ public enum MosyleRead {
     }
 
     /// The admin audit log from `start` to `end` (`YYYY-MM-DD`, both included): `/adminlogs` takes no operation, only
-    /// `filter_options` (plan §2.2, Mosyle's own doc). The dates' format has no source: docs/domains/mosyle.md.
+    /// `filter_options` (plan §2.2, Mosyle's own doc). Not yet as the contract says: Mosyle's doc gives the dates as
+    /// epoch seconds and a `page` (`Contracts/mosyle/operations.json`, `/v1/adminlogs#`); this still sends `YYYY-MM-DD`
+    /// and no page (docs/domains/mosyle.md, "Assumed, check live").
     public static func adminLogs(start: String, end: String) -> ReadRequest {
         precondition([start, end].allSatisfy(isDay), "an admin-log date is YYYY-MM-DD")
         return read("/v1/adminlogs", nil, top: ["filter_options": .object(["start_date": .string(start), "end_date": .string(end)])])

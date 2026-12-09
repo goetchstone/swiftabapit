@@ -3,7 +3,7 @@
  "sources": {
   "OD": "Mosyle Business's in-console API doc: the part of it the operator captured on 2026-06-18. It is not public and not in this repo: this file records its keys, types, enumerations and status codes, never its text. The captured part covers the device list, custom device attributes, the Logs Stream and its login, /adminlogs, devicegroups get_info and usergroups list_usergroup. It holds no /users and no list_devicegroup section. Ask the operator for the current doc before adding a row that cites it.",
   "PM": "Mosyle's Postman collection, https://mybusiness.mosyle.com/downloads/api-docs/API%20Business.json (read 2026-11-18: 29 requests; no request sends page or page_size)",
-  "LV": "abapit's live use at its parity pin (mosyle.py), and its read-only probes of 2026-06-18 and 2026-07-22",
+  "LV": "abapit's live use at its parity pin (mosyle.py), and its read-only probes of 2026-06-18 and 2026-07-22; this app's own live check of 2026-11-19 (Settings > Test, the device list's columns)",
   "3P": "a third-party client of Mosyle Manager, Tools4ever-NIM/NIM-System-PowerShell-Mosyle-Manager (read 2026-11-11): Manager's v2 API, a sibling of Business's"
  },
  "operations": [
@@ -95,7 +95,6 @@
     "specific_columns_documented_cellular": "imeiOne, meidOne, CarrierSettingsVersionOne, CurrentCarrierNetworkOne, CurrentMCCOne, CurrentMNCOne, ICCIDOne, IsDataPreferredOne, IsRoamingOne, IsVoicePreferredOne, LabelOne, LabelIDOne, PhoneNumberOne, EIDOne, and the same fourteen ending Two",
     "specific_columns_sent_but_not_documented": [
      "enrollment_type",
-     "currentconsolemanageduser",
      "imei",
      "meid",
      "date_enroll",
@@ -105,9 +104,9 @@
    "request_sources": [
     "OD",
     "PM (os; specific_columns device_name and status in a saved example)",
-    "LV (os, page, page_size; page_size 1 answered one row; specific_columns serial_number, date_app_info and CustomDeviceAttributes answered exactly those three)"
+    "LV (os, page, page_size; page_size 1 answered one row; specific_columns serial_number, date_app_info and CustomDeviceAttributes answered exactly those three; 2026-11-19: currentconsolemanageduser answered HTTP 400 UNKNOWN_COLUMNS and is not sent, the other 32 asked, the five other undocumented names among them, were accepted)"
    ],
-   "answer": "response[0] {devices[], rows, page_size, page}; MISSING_DATA (info 'Missing key: os'); DEVICES_NOTFOUND (info 'No devices found'); UNKNOWN_COLUMNS {unknown_columns[], info 'Unknown columns'}",
+   "answer": "response[0] {devices[], rows, page_size, page}; MISSING_DATA (an info message naming the missing os key); DEVICES_NOTFOUND (an info message saying no devices were found); UNKNOWN_COLUMNS {unknown_columns[], info 'Unknown columns'}",
    "answer_sources": [
     "OD",
     "PM",
@@ -117,8 +116,7 @@
     "what rows counts: every documented example is one page",
     "whether a page_size above 50 is honoured",
     "whether DEVICES_NOTFOUND is also the answer past the last page",
-    "whether unknown_columns is filled: OD's example shows it empty",
-    "whether the six undocumented column names are accepted"
+    "whether unknown_columns is filled: OD's example shows it empty"
    ]
   },
   {
@@ -131,7 +129,7 @@
    },
    "request_sources": [
     "OD",
-    "LV (os inside options answered MISSING_DATA 'Missing key: os')",
+    "LV (os inside options answered MISSING_DATA, its info naming the missing os key)",
     "3P"
    ],
    "answer": "response[0] {status 'OK', info[{Name, UniqueID, Value, LastUpdate (epoch seconds, a string), Source, OS, IsDeleted}]}",
@@ -177,7 +175,7 @@
     "LV (abapit sent both and was answered 200)",
     "G (whether page_size is read)"
    ],
-   "answer": "response[0] {usergroups[{idusergroup, identifier, name, idusergroup_parent, date_created, date_modified, is_removed, idusers_primary[]}], rows, page, page_size}; USERGROUP_NOTFOUND (info 'User groups not found.') when none is found",
+   "answer": "response[0] {usergroups[{idusergroup, identifier, name, idusergroup_parent, date_created, date_modified, is_removed, idusers_primary[]}], rows, page, page_size}; USERGROUP_NOTFOUND (an info message saying no user groups were found) when none is found",
    "answer_sources": [
     "OD",
     "PM",
