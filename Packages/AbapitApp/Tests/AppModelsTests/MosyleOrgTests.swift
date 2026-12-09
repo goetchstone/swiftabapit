@@ -147,6 +147,30 @@ struct MosyleCredentialTests {
         #expect(!logged.contains { $0.contains(Self.canary) }, "a log line holds a credential")
     }
 
+    /// The login's answer echoes the email it was sent (`{UserID, email}`, as Mosyle's Postman collection and its doc show
+    /// it): a login that succeeds with a canary email, then reads refused, leaves that echo in no error, description or
+    /// log line.
+    @Test func theLoginsEchoedEmailReachesNoErrorOrTheLog() async throws {
+        let since = Date().addingTimeInterval(-1)
+        let world = try await World.make(mosyle: true)
+        world.mosyleStub.register(.init(accessToken: "TOKEN-" + Self.canary, email: "EMAIL-" + Self.canary + "@example.com",
+                                        password: Self.canary, logsToken: "LOGS-" + Self.canary))
+        let saved = try await world.orgs.saveMosyle(Self.draft(), editing: nil, client: .new)
+        let client = try #require(world.orgs.mosyleClient(for: saved))
+        try await client.ping()
+        #expect(world.mosyleStub.logins == 1, "logged in: the stub's answer carried the canary email")
+        world.mosyleStub.revoke()
+        var shown: [String] = []
+        do { try await client.ping() } catch {
+            shown += [OrgsModel.message(error), String(describing: error), String(reflecting: error), error.localizedDescription]
+        }
+        #expect(world.mosyleStub.logins == 2, "the refused read logged in again, its answer echoing the email again")
+        #expect(shown.count == 4 && shown.allSatisfy { !$0.contains(Self.canary) }, "\(shown)")
+        let store = try OSLogStore(scope: .currentProcessIdentifier)
+        let logged = try store.getEntries(at: store.position(date: since)).compactMap { ($0 as? OSLogEntryLog)?.composedMessage }
+        #expect(!logged.contains { $0.contains(Self.canary) }, "a log line holds the echoed email")
+    }
+
     /// Removing a Mosyle org deletes its credentials with it (defect 14: abapit left them orphaned).
     @Test func removingAMosyleOrgDeletesItsCredentials() async throws {
         let world = try await World.make(mosyle: true)

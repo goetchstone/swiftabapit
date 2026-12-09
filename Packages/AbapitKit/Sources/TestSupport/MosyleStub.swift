@@ -8,20 +8,26 @@ import Vault
 import Wire
 
 /// A strict stand-in for Mosyle Business and its login (plan §3.5, invariant 5). An unhandled request throws
-/// `StubFailure.unhandled`. Each answer follows its read's row in `Contracts/mosyle/operations.json`; where no row shows
-/// it, it is the stub's own choice, marked "assumed (check live)" here and listed in docs/domains/mosyle.md, and
+/// `StubFailure.unhandled`. Each answer follows its read's row in `Contracts/mosyle/operations.json`, or, for the login and
+/// the HTTP errors (no row holds them), the source named below; where none shows it, it is the stub's own choice,
+/// marked "assumed (check live)" here and listed in docs/domains/mosyle.md, and
 /// `MosyleStubTests.everyAnswerIsTheContractsOrAPinnedAssumption` holds it so it can't drift silently. Info texts are the
 /// stub's own ("none found"), never Mosyle's: the client matches status codes, not words.
 ///
-/// - Every request is a POST with a JSON body. Anything else is 405 `{"status": "INVALID_METHOD", "info": …}`
-///   (no contract row: assumed, check live).
+/// - Every request is a POST with a JSON body. Anything else is 405 `{"status": 405, "message": "INVALID_METHOD"}`, the
+///   shape recorded without credentials on 2026-10-16 from a GET on the Logs Stream host (the business host's is
+///   assumed the same, check live).
 /// - `/v1/login` takes the `accessToken` header and `{email, password}`; the JWT comes back in the response's
 ///   `Authorization` header, with PHP's fixed `Expires: Thu, 19 Nov 1981 08:52:00 GMT` beside it. The Logs Stream
 ///   host logs in the same way with its own token, and each host takes only its own JWTs. The login's body is
-///   `{"status": "OK"}` (no contract row: assumed, check live; the client reads only the status and the header).
+///   `{UserID, email}`, the keys Mosyle's Postman collection and its in-console doc show (the doc for the Logs Stream's
+///   login): an invented id, and the email the request sent.
 /// - Every other request needs both `accessToken` and `Authorization: Bearer <jwt>` of a live login on its host, else
-///   401 `{"error": …}` on either host (no contract row: assumed, check live). A Logs Stream read that has both is
-///   unhandled: the read itself arrives with LogsDrain (7b).
+///   401: `{"error": …}` on the business host (plan §3.5), and on the Logs Stream host its own shape,
+///   `{"status": "Unauthorized", "response": {"error": …}}`, recorded without credentials on 2026-10-16. A Logs Stream
+///   read that has both is unhandled: the read itself arrives with LogsDrain (7b).
+/// - These three bodies have sources but no contract row: `Contracts/mosyle/operations.json` holds reads only, and a
+///   section for the login and the HTTP errors would need a schema that is the operator's call.
 /// - Lists page at **50 rows whatever `page_size` asks**, the harder case: whether Mosyle honours a `page_size` of 500
 ///   is not settled (no response was recorded either way), and the client never stops on a short page (defect 2).
 ///   `honourPageSize()` makes the stub page at the size asked. `rows` (`rows_count` for device groups, as their row
@@ -306,7 +312,7 @@ public final class MosyleStub: Transport, Sendable {
             } else if host == .mosyle {
                 (status, headers, body) = try business(request, path: path, object)
             } else if state.withLock({ refuses(request, on: host, $0) }) {
-                (status, headers, body) = (401, [:], Self.json(["error": .string("Unauthorized")]))
+                (status, headers, body) = (401, [:], Self.unauthorized("Unauthorized", on: host))
             } else {
                 throw StubFailure.unhandled("\(host.rawValue)\(path): the Logs Stream arrives with LogsDrain")
             }
@@ -335,8 +341,14 @@ public final class MosyleStub: Transport, Sendable {
         }
     }
 
-    /// A non-POST's 405 body: no contract row shows one, so the stub's own (assumed, check live).
-    static let invalidMethod = json(["status": .string("INVALID_METHOD"), "info": .string("Method not allowed")])
+    /// A non-POST's 405 body, as recorded on 2026-10-16 (the Logs Stream host; the business host's assumed the same).
+    static let invalidMethod = json(["status": .number("405"), "message": .string("INVALID_METHOD")])
+
+    /// A 401's body: `{"error": …}` on the business host, and the Logs Stream host's own shape (recorded 2026-10-16).
+    static func unauthorized(_ error: String, on host: APIHost) -> Data {
+        host == .mosyleLogs ? json(["status": .string("Unauthorized"), "response": .object(["error": .string(error)])])
+            : json(["error": .string(error)])
+    }
 
     // MARK: login
 
@@ -345,7 +357,7 @@ public final class MosyleStub: Transport, Sendable {
             let token = host == .mosyle ? state.account?.accessToken : state.account?.logsToken
             guard let account = state.account, let token, request.value(forHTTPHeaderField: "accessToken") == token,
                   object["email"]?.string == account.email, object["password"]?.string == account.password else {
-                return (401, [:], Self.json(["error": .string("Invalid credentials")]))
+                return (401, [:], Self.unauthorized("Invalid credentials", on: host))
             }
             state.logins += 1
             let expires = now().addingTimeInterval(state.jwtLifetime)
@@ -355,13 +367,13 @@ public final class MosyleStub: Transport, Sendable {
             state.jwts[jwt] = (expires, host)
             return (200, ["Authorization": "Bearer \(jwt)", "Expires": "Thu, 19 Nov 1981 08:52:00 GMT",
                           "Set-Cookie": "PHPSESSID=stub; path=/"],
-                    Self.json(["status": .string("OK")]))
+                    // The keys Mosyle's Postman collection and doc show; the id is invented, the email the one sent.
+                    Self.json(["UserID": .string("7301"), "email": object["email"] ?? .null]))
         }
     }
 
     // MARK: Mosyle Business
 
-    /// A 401's body is `{"error": …}` on either host: no contract row shows one (assumed, check live).
     /// Whether `request` lacks `host`'s access token or a live JWT this stub issued for `host` (or the token is revoked).
     private func refuses(_ request: URLRequest, on host: APIHost, _ state: State) -> Bool {
         let bearer = request.value(forHTTPHeaderField: "Authorization") ?? ""
@@ -374,7 +386,7 @@ public final class MosyleStub: Transport, Sendable {
 
     private func business(_ request: URLRequest, path: String, _ object: JSONObject) throws -> (Int, [String: String], Data) {
         let refusal: (Int, [String: String], Data)? = state.withLock { state in
-            if refuses(request, on: .mosyle, state) { return (401, [:], Self.json(["error": .string("Unauthorized")])) }
+            if refuses(request, on: .mosyle, state) { return (401, [:], Self.unauthorized("Unauthorized", on: .mosyle)) }
             if state.expireOnce {
                 state.expireOnce = false
                 state.jwts = [:]
@@ -463,7 +475,7 @@ public final class MosyleStub: Transport, Sendable {
         }
         let asked = JSONValue.number(String(Self.pageAsked(object)))
         let (rows, total) = page(found, ["page": asked])
-        if rows.isEmpty, let ending { return (200, [:], Self.entry(["status": .string(ending), "info": .string("Nothing found")])) }
+        if rows.isEmpty, let ending { return (200, [:], Self.entry(["status": .string(ending), "info": .string(Self.noneFound)])) }
         return (200, [:], Self.entry(["logs": .array(rows.map(JSONValue.object)), "rows": .string(String(total)),
                                       "page_size": .number(String(Self.serverPageSize)), "page": asked]))
     }

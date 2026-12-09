@@ -286,19 +286,23 @@ struct MosyleStubTests {
         stub.register(.init(accessToken: "access-token", email: "admin@example.com", password: "pw", logsToken: "logs-token"))
         let logsHost = "businessapilogs.mosyle.com"
 
-        // Assumed (no contract row): the login's body, a non-POST's 405 body, and a 401's body on either host.
+        // Recorded or documented, though no contract row holds them: the login's keys (Postman, the doc), a non-POST's
+        // 405 and the Logs Stream host's 401 (recorded 2026-10-16); the business host's 401 (plan §3.5).
         let login = try await Self.answer(stub, path: "/v1/login", headers: ["accessToken": "access-token"],
                                           body: #"{"email": "admin@example.com", "password": "pw"}"#)
-        #expect(login.0 == 200 && login.1 == JSONValue.parse(#"{"status": "OK"}"#), "the login's body")
+        #expect(login.0 == 200 && login.1 == JSONValue.parse(#"{"UserID": "7301", "email": "admin@example.com"}"#), "the login's body")
         let get = try await Self.answer(stub, method: "GET", path: "/v1/devices", headers: [:], body: "{}")
-        #expect(get.0 == 405 && get.1 == JSONValue.parse(#"{"status": "INVALID_METHOD", "info": "Method not allowed"}"#), "the 405's body")
-        let unauthorized = JSONValue.parse(#"{"error": "Unauthorized"}"#)
+        #expect(get.0 == 405 && get.1 == JSONValue.parse(#"{"status": 405, "message": "INVALID_METHOD"}"#), "the 405's body")
         let refused = try await Self.answer(stub, path: "/v1/devices", headers: [:], body: #"{"operation": "list", "options": {"os": "mac"}}"#)
-        #expect(refused.0 == 401 && refused.1 == unauthorized, "the business host's 401")
+        #expect(refused.0 == 401 && refused.1 == JSONValue.parse(#"{"error": "Unauthorized"}"#), "the business host's 401")
+        let businessLogin = try await Self.answer(stub, path: "/v1/login", headers: [:], body: "{}")
+        #expect(businessLogin.0 == 401 && businessLogin.1 == JSONValue.parse(#"{"error": "Invalid credentials"}"#), "a refused login, business host")
         let logsRead = try await Self.answer(stub, host: logsHost, path: "/v1/logsstream", headers: [:], body: #"{"LogType": ["dns"], "page": 1}"#)
-        #expect(logsRead.0 == 401 && logsRead.1 == unauthorized, "the Logs Stream host's 401")
+        #expect(logsRead.0 == 401 && logsRead.1 == JSONValue.parse(#"{"status": "Unauthorized", "response": {"error": "Unauthorized"}}"#),
+                "the Logs Stream host's 401")
         let logsLogin = try await Self.answer(stub, host: logsHost, path: "/v1/login", headers: [:], body: "{}")
-        #expect(logsLogin.0 == 401 && logsLogin.1 == JSONValue.parse(#"{"error": "Invalid credentials"}"#), "a refused login")
+        #expect(logsLogin.0 == 401 && logsLogin.1 == JSONValue.parse(#"{"status": "Unauthorized", "response": {"error": "Invalid credentials"}}"#),
+                "a refused login, Logs Stream host")
 
         let jwt = try #require(try await Self.login(stub).1)
         let auth = ["accessToken": "access-token", "Authorization": jwt]

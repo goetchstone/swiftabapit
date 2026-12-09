@@ -136,8 +136,9 @@ struct MosyleClientTests {
         #expect(try await harness.devices().flatMap(\.items).count == 120)
         let users = try await harness.client.users(), userGroups = try await harness.client.userGroups()
         let deviceGroups = try await harness.client.deviceGroups()
-        #expect(users.items.count == 120 && userGroups.items.count == 120 && deviceGroups.items.count == 120)
-        #expect(!users.truncated && !userGroups.truncated && !deviceGroups.truncated)
+        #expect(users.items.count == 120 && !users.truncated, "users")
+        #expect(userGroups.items.count == 120 && !userGroups.truncated, "user groups")
+        #expect(deviceGroups.items.count == 120 && !deviceGroups.truncated, "device groups")
     }
 
     /// Defect 3: a status inside an HTTP 200 is an error, not an empty list; an unknown one fails closed. The device

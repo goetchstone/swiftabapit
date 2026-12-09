@@ -276,11 +276,12 @@ struct MosyleFailureTests {
         #expect(harness.stub.logins == 2, "the held read's 403 was for the first login: the second is kept")
     }
 
-    /// A 405 is `INVALID_METHOD`, with what Mosyle's answer said (the stub's body: plan §3.5 names the status).
+    /// A 405 is `INVALID_METHOD`. Its recorded body (`{"status": 405, "message": "INVALID_METHOD"}`) has no string
+    /// `status` and no `info`, so the client reads nothing more from it: plain `.invalidMethod`.
     @Test func a405IsInvalidMethod() async throws {
         let harness = try await Harness()
         harness.stub.queue(405, for: "/v1/devices")
-        await #expect(throws: MosyleAPIError.answered(.invalidMethod, said: "INVALID_METHOD: Method not allowed")) { try await harness.client.ping() }
+        await #expect(throws: MosyleAPIError.invalidMethod) { try await harness.client.ping() }
     }
 
     /// A 429 is retried up to `HTTPClient.attempts` times; past that the client says it is rate-limited.

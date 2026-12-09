@@ -370,13 +370,20 @@ collectors follow Phase 3's store (`docs/domains/logs-stream.md`).
   - **What a 403 means**: a read logs in again once, as abapit did, and a second refusal is the error. If a live
     403 is always a permission, the extra login per refused read is the cost.
   - A login's 429 and 5xx: mapped from the status alone, as the client reads no login body.
-  - **Every stub answer follows its read's contract row or is one of these assumptions**, each pinned by
-    `MosyleStubTests.everyAnswerIsTheContractsOrAPinnedAssumption` so it can't drift silently. No contract row shows the
-    login's body, a non-POST's 405 body or a 401's body, so the stub's own stand: the login's `{"status": "OK"}`, a 405
-    `{"status": "INVALID_METHOD", "info": …}` (plan §3.5 names the status), and `{"error": …}` on either host. The client
-    reads the status code and the login's header only, so another shape loses only detail. Also the stub's own: HTTP 200
-    for a device list or `get_info` without its required key (the rows give no code), an empty list past the users'
-    end, an empty `info` for a platform with no custom attributes, any non-empty `os` taken for device groups (their row
+  - **Every stub answer follows its read's contract row, a named source, or is one of these assumptions**, each pinned
+    by `MosyleStubTests.everyAnswerIsTheContractsOrAPinnedAssumption` so it can't drift silently. The login and the HTTP
+    errors have sources but no contract row (the contract holds reads; a section for these needs a schema, the
+    operator's call): the login's body is `{UserID, email}` (the keys Mosyle's Postman collection and its in-console doc
+    show; the stub sends an invented id and the email it was sent); a non-POST's 405 is
+    `{"status": 405, "message": "INVALID_METHOD"}` and the Logs Stream host's 401 is
+    `{"status": "Unauthorized", "response": {"error": …}}`, both recorded without credentials on 2026-10-16 (the 405
+    from a GET on the Logs Stream host, so the business host's is assumed the same); the business host's 401 is
+    `{"error": …}` (plan §3.5). The client never reads the login's body (the JWT comes from the header;
+    `theLoginsEchoedEmailReachesNoErrorOrTheLog` holds that the echoed email reaches no error or log). A read's 4xx or
+    5xx body is read for Mosyle's string `status` and `info` (`MosyleAPIError.said`); the recorded 405 has neither, so
+    it is plain `.invalidMethod`. The stub's own (assumed): HTTP 200
+    for a device list or `get_info` without its required key (the rows give no code), an empty list past the users' and
+    the device groups' end, an empty `info` for a platform with no custom attributes, any non-empty `os` taken for device groups (their row
     lists no values; the device list and the custom attributes take only the four their rows list, else the test
     fails), and the types of `page` and `page_size` in the answers (numbers). What the rows do show, the stub sends:
     a device group list without `os` is HTTP 400 `MISSING_DATA` in an object response (live), `get_info`'s
