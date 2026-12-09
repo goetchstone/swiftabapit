@@ -684,7 +684,8 @@ Apple publishes no OpenAPI spec, but its DocC pages are machine-readable JSON
 - **Drift job**: a weekly scheduled GitHub workflow re-runs the crawler and opens an issue (not a PR)
   that names what moved; a later crawl that finds a drift the open issue hasn't reported adds it as a comment
   (failure-log 2026-12-04). Its first job is to detect user/group writes and app licensing when Apple ships them.
-- **Mosyle**: no machine-readable docs exist.
+- **Mosyle**: Mosyle publishes a Postman collection (machine-readable); this repo records its requests by hand, with the read date
+  in the contract. Nothing watches it for change; a watcher was not built, by the operator's decision of 2026-12-09.
   - `Contracts/mosyle/operations.json` is hand-written from the sources Appendix C names, read themselves (Appendix C
     is a summary, not a source), with a source per part of a row.
   - Recorded, scrubbed live responses back each read.
