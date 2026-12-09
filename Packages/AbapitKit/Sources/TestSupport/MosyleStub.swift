@@ -8,21 +8,32 @@ import Vault
 import Wire
 
 /// A strict stand-in for Mosyle Business and its login (plan §3.5, invariant 5). An unhandled request throws
-/// `StubFailure.unhandled`. Each behaviour is written from plan §3.5 or from what abapit's `mosyle.py` (at the
-/// parity pin) saw live; where neither says, the choice is listed in docs/domains/mosyle.md as an assumption to
-/// check live.
+/// `StubFailure.unhandled`. Each answer follows its read's row in `Contracts/mosyle/operations.json`; where no row shows
+/// it, it is the stub's own choice, marked "assumed (check live)" here and listed in docs/domains/mosyle.md, and
+/// `MosyleStubTests.everyAnswerIsTheContractsOrAPinnedAssumption` holds it so it can't drift silently. Info texts are the
+/// stub's own ("none found"), never Mosyle's: the client matches status codes, not words.
 ///
-/// - Every request is a POST (anything else is 405 `INVALID_METHOD`) with a JSON body.
+/// - Every request is a POST with a JSON body. Anything else is 405 `{"status": "INVALID_METHOD", "info": …}`
+///   (no contract row: assumed, check live).
 /// - `/v1/login` takes the `accessToken` header and `{email, password}`; the JWT comes back in the response's
 ///   `Authorization` header, with PHP's fixed `Expires: Thu, 19 Nov 1981 08:52:00 GMT` beside it. The Logs Stream
-///   host logs in the same way with its own token, and each host takes only its own JWTs.
+///   host logs in the same way with its own token, and each host takes only its own JWTs. The login's body is
+///   `{"status": "OK"}` (no contract row: assumed, check live; the client reads only the status and the header).
 /// - Every other request needs both `accessToken` and `Authorization: Bearer <jwt>` of a live login on its host, else
-///   401 `{"error": …}`. A Logs Stream read that has both is unhandled: the read itself arrives with LogsDrain (7b).
+///   401 `{"error": …}` on either host (no contract row: assumed, check live). A Logs Stream read that has both is
+///   unhandled: the read itself arrives with LogsDrain (7b).
 /// - Lists page at **50 rows whatever `page_size` asks**, the harder case: whether Mosyle honours a `page_size` of 500
 ///   is not settled (no response was recorded either way), and the client never stops on a short page (defect 2).
-///   `honourPageSize()` makes the stub page at the size asked. Devices need `os` (else `MISSING_DATA`), refuse a column not in
+///   `honourPageSize()` makes the stub page at the size asked. `rows` (`rows_count` for device groups, as their row
+///   names it) is the overall total (assumed, check live: no source says which count it is); `rowsArePageCounts()`
+///   makes it the page's own count. Devices need `os` (else `MISSING_DATA`), refuse a column not in
 ///   `deviceColumns` or told to `lackColumns` (HTTP 400, `UNKNOWN_COLUMNS`: see `devices`), answer `DEVICES_NOTFOUND`
 ///   past the end, and return only `specific_columns` when given. Device groups answer with an object, not a list.
+/// - `os`: the device list and the custom attributes take only `platforms`, the values their rows list; anything else is
+///   unhandled. The device groups' row lists none, so any non-empty `os` is taken there (assumed, check live). A device
+///   group list without `os` is HTTP 400 `MISSING_DATA` in an object response, as live Mosyle answered it (its row).
+/// - The user-group list answers `USERGROUP_NOTFOUND` where it has nothing to send (its row; past the last page as well
+///   is assumed, check live); `endListsWithAnEmptyList` is the switch for an empty list there.
 /// - The top-level `"status": "OK"` is sent on errors too, as Mosyle does.
 public final class MosyleStub: Transport, Sendable {
     public struct Account: Sendable {
@@ -46,6 +57,11 @@ public final class MosyleStub: Transport, Sendable {
 
     /// The page size the stub answers with unless `honourPageSize()` is on; whether Mosyle honours `page_size` is open.
     public static let serverPageSize = 50
+    /// The `os` values the contract rows list for the device list and the custom attributes; anything else is unhandled
+    /// there, so a misspelt platform fails the test. Written out here, not taken from the client.
+    public static let platforms: Set<String> = ["ios", "mac", "tvos", "visionos"]
+    /// The stub's own info text beside an end-of-list status (not Mosyle's words: the client matches the status only).
+    public static let noneFound = "none found"
     /// The device columns this Mosyle has, written out here and not taken from the adapter, so that a column the
     /// client asks for and Mosyle lacks is refused rather than agreed with (Phase 7a review H3: the stub's columns
     /// were the adapter's, so `UNKNOWN_COLUMNS` could never fire). The names: the device-list fields abapit's
@@ -99,7 +115,8 @@ public final class MosyleStub: Transport, Sendable {
         var adminLogs: [JSONObject] = []
         var queued: [Queued] = []
         var envelopeFailures: [(path: String, status: String)] = []
-        var endOfList: [String: String] = [:]
+        var endOfList: [String: String] = ["/v1/usergroups": "USERGROUP_NOTFOUND"]
+        var rowsArePageCounts = false
         var lacking: Set<String> = []
         var namesLacking = true
         var columnRefusals = 0
@@ -163,6 +180,12 @@ public final class MosyleStub: Transport, Sendable {
     /// Which one each list sends is unconfirmed (docs/domains/mosyle.md); the device list always answers
     /// `DEVICES_NOTFOUND` (abapit's recorded envelope).
     public func endLists(with status: String, for path: String) { state.withLock { $0.endOfList[path] = status } }
+    /// Past its last row, the list at `path` answers an empty list (the user-group list's default is its row's
+    /// `USERGROUP_NOTFOUND`; no source shows an empty list there).
+    public func endListsWithAnEmptyList(for path: String) { state.withLock { $0.endOfList[path] = nil } }
+    /// A tenant whose `rows` (and `rows_count`) is the count of the rows on the page, not the overall total: the other
+    /// reading no source rules out.
+    public func rowsArePageCounts() { state.withLock { $0.rowsArePageCounts = true } }
     /// This Mosyle lacks these device columns: asking for one is refused (`devices`), its `unknown_columns` naming every
     /// unknown column asked for, or (`named: false`) empty, as in the example of Mosyle's doc.
     public func lackColumns(_ names: Set<String>, named: Bool = true) {
@@ -312,6 +335,7 @@ public final class MosyleStub: Transport, Sendable {
         }
     }
 
+    /// A non-POST's 405 body: no contract row shows one, so the stub's own (assumed, check live).
     static let invalidMethod = json(["status": .string("INVALID_METHOD"), "info": .string("Method not allowed")])
 
     // MARK: login
@@ -337,6 +361,7 @@ public final class MosyleStub: Transport, Sendable {
 
     // MARK: Mosyle Business
 
+    /// A 401's body is `{"error": …}` on either host: no contract row shows one (assumed, check live).
     /// Whether `request` lacks `host`'s access token or a live JWT this stub issued for `host` (or the token is revoked).
     private func refuses(_ request: URLRequest, on host: APIHost, _ state: State) -> Bool {
         let bearer = request.value(forHTTPHeaderField: "Authorization") ?? ""
@@ -365,21 +390,25 @@ public final class MosyleStub: Transport, Sendable {
         if let refusal { return refusal }
         let options = object["options"]?.object ?? [:]
         switch (path, object["operation"]?.string) {
-        case ("/v1/devices", "list"): return devices(options)
+        case ("/v1/devices", "list"): return try devices(options)
         case ("/v1/users", "list_users"): return list(state.withLock { $0.users }, key: "users", path: path, options)
         case ("/v1/usergroups", "list_usergroup"): return list(state.withLock { $0.userGroups }, key: "usergroups", path: path, options)
         case ("/v1/devicegroups", "list_devicegroup"):
-            guard let os = options["os"]?.string, !os.isEmpty else { return (200, [:], Self.entry(Self.missing("os"))) }
+            // Without `os`: HTTP 400, `MISSING_DATA` in an object response, as live Mosyle answered (the row's LV source).
+            guard let os = options["os"]?.string, !os.isEmpty else { return (400, [:], Self.object(Self.missing("os"))) }
             let (groups, end) = state.withLock { ($0.deviceGroups[os] ?? [], $0.endOfList[path]) }
-            let (rows, _) = page(groups, options)
-            // Device groups answer with an object, not a one-entry list (plan §3.5).
-            let entry: JSONObject = rows.isEmpty && end != nil ? ["status": .string(end!), "info": .string("No device groups found")]
-                : ["devicegroups": .array(rows.map(JSONValue.object))]
-            return (200, [:], Self.json(["status": .string("OK"), "response": .object(entry)]))
+            let (rows, total) = page(groups, options)
+            // Device groups answer with an object, not a one-entry list, and count in `rows_count` (their row).
+            let entry: JSONObject = rows.isEmpty && end != nil ? ["status": .string(end!), "info": .string(Self.noneFound)]
+                : ["devicegroups": .array(rows.map(JSONValue.object)), "rows_count": .number(String(total)),
+                   "page_size": .number(String(pageSize(options))), "page": options["page"] ?? .number("1")]
+            return (200, [:], Self.object(entry))
         case ("/v1/devicegroups", "get_info"): return try groupInfo(options)
         case ("/v1/devices", "list_custom_device_attributes"):
             // `os` beside the operation (plan §2.2); in `options` it is no `os` at all.
             guard let os = object["os"]?.string, !os.isEmpty else { return (200, [:], Self.entry(Self.missing("os"))) }
+            guard Self.platforms.contains(os) else { throw StubFailure.unhandled("\(path) list_custom_device_attributes os \(os)") }
+            // A platform with none answers an empty `info` (assumed, check live: the row leaves it unsettled).
             // A status `OK` and the list under `info`, as Mosyle's own doc shows the answer (Contracts/mosyle/operations.json).
             let rows = state.withLock { $0.customAttributes[os] ?? [] }
             return (200, [:], Self.entry(["status": .string("OK"), "info": .array(rows.map(JSONValue.object))]))
@@ -394,7 +423,8 @@ public final class MosyleStub: Transport, Sendable {
     /// doesn't have answers a status of its own (`DEVICEGROUP_NOTFOUND`, the stub's guess); a filter value other than the
     /// two known is unhandled, so a test that sends one fails.
     private func groupInfo(_ options: JSONObject) throws -> (Int, [String: String], Data) {
-        guard let id = options["iddevicegroup"]?.string, !id.isEmpty else { return (200, [:], Self.entry(Self.missing("iddevicegroup"))) }
+        // Without the id: `MISSING_DATA` as an object (its row); HTTP 200 is assumed (check live: the row gives no code).
+        guard let id = options["iddevicegroup"]?.string, !id.isEmpty else { return (200, [:], Self.object(Self.missing("iddevicegroup"))) }
         let filter = options["security_compliance_status"]
         guard filter == nil || ["compliant", "noncompliant"].contains(filter?.string ?? "") else {
             throw StubFailure.unhandled("security_compliance_status \(JSONValue.dumps(filter ?? .null))")
@@ -404,12 +434,11 @@ public final class MosyleStub: Transport, Sendable {
         guard let group = groups.first(where: { group in
             [group["iddevicegroup"], group["id"]].lazy.compactMap { $0 }.first(where: Python.truthy).map { Array(Python.str($0).utf8) } == Array(id.utf8)
         }) else {
-            return (200, [:], Self.json(["status": .string("OK"), "response": .object(["status": .string("DEVICEGROUP_NOTFOUND"),
-                                                                                        "info": .string("Device group not found")])]))
+            return (200, [:], Self.object(["status": .string("DEVICEGROUP_NOTFOUND"), "info": .string("Device group not found")]))
         }
         let kept = members.filter { filter == nil || $0.compliant == (filter?.string == "compliant") }
         let entry: JSONObject = ["devicegroup": .object(["name": group["name"] ?? .string(""), "udids": .array(kept.map { .string($0.udid) })])]
-        return (200, [:], Self.json(["status": .string("OK"), "response": .object(entry)]))
+        return (200, [:], Self.object(entry))
     }
 
     /// `/adminlogs`, as the contract row `/v1/adminlogs#` (Mosyle's doc) shapes it: a top-level `page` and `filter_options`
@@ -471,8 +500,10 @@ public final class MosyleStub: Transport, Sendable {
     /// `lackColumns(_:named: false)` sends) inside the usual envelope, with HTTP 400. Both are assumed: the doc gives no HTTP
     /// code, and on 2026-11-19 the live list asking 33 columns was answered 400 with a body nobody saw. (A 200 with the
     /// status is `failEnvelope`'s.)
-    private func devices(_ options: JSONObject) -> (Int, [String: String], Data) {
+    private func devices(_ options: JSONObject) throws -> (Int, [String: String], Data) {
+        // Without `os`: `MISSING_DATA` (its row); HTTP 200 is assumed (check live: the row gives no code).
         guard let os = options["os"]?.string, !os.isEmpty else { return (200, [:], Self.entry(Self.missing("os"))) }
+        guard Self.platforms.contains(os) else { throw StubFailure.unhandled("/v1/devices list os \(os)") }
         var columns: [String]?
         if case .array(let names)? = options["specific_columns"] {
             let asked = names.compactMap(\.string)
@@ -491,7 +522,7 @@ public final class MosyleStub: Transport, Sendable {
         let (all, ignoresColumns) = state.withLock { ($0.devices[os] ?? [], $0.ignoresColumns) }
         let (rows, total) = page(all, options)
         guard !rows.isEmpty else {
-            return (200, [:], Self.entry(["status": .string("DEVICES_NOTFOUND"), "info": .string("No devices found")]))
+            return (200, [:], Self.entry(["status": .string("DEVICES_NOTFOUND"), "info": .string(Self.noneFound)]))
         }
         let shown = rows.map { row in
             guard let columns, !ignoresColumns else { return row }
@@ -506,9 +537,12 @@ public final class MosyleStub: Transport, Sendable {
     private func list(_ all: [JSONObject], key: String, path: String, _ options: JSONObject) -> (Int, [String: String], Data) {
         let (rows, total) = page(all, options)
         if rows.isEmpty, let end = state.withLock({ $0.endOfList[path] }) {
-            return (200, [:], Self.entry(["status": .string(end), "info": .string("Nothing found")]))
+            return (200, [:], Self.entry(["status": .string(end), "info": .string(Self.noneFound)]))
         }
-        return (200, [:], Self.entry([key: .array(rows.map(JSONValue.object)), "rows": .number(String(total))]))
+        // The rows' keys: `rows`, `page` and `page_size` beside the list (the users' and user groups' rows; their types are
+        // assumed, check live). Past the end, users answer an empty list (assumed, check live: their row leaves it open).
+        return (200, [:], Self.entry([key: .array(rows.map(JSONValue.object)), "rows": .number(String(total)),
+                                      "page": options["page"] ?? .number("1"), "page_size": .number(String(pageSize(options)))]))
     }
 
     /// The rows a page holds: the size asked once `honourPageSize()` is on, else 50.
@@ -516,16 +550,18 @@ public final class MosyleStub: Transport, Sendable {
         state.withLock { $0.honoursPageSize } ? max(options["page_size"]?.int ?? Self.serverPageSize, 1) : Self.serverPageSize
     }
 
-    /// The page `options` asks for, at the stub's page size; the first page again for a tenant that ignores paging.
+    /// The page `options` asks for, at the stub's page size; the first page again for a tenant that ignores paging. The
+    /// count beside it is the overall total, or the page's own after `rowsArePageCounts()`.
     private func page(_ all: [JSONObject], _ options: JSONObject) -> ([JSONObject], Int) {
         let size = pageSize(options)
         let asked = max(options["page"]?.int ?? 1, 1)
-        let (ignores, wraps) = state.withLock { ($0.ignoresPage, $0.wrapsPages) }
+        let (ignores, wraps, pageCounts) = state.withLock { ($0.ignoresPage, $0.wrapsPages, $0.rowsArePageCounts) }
         var number = ignores ? 1 : asked
         if wraps, !all.isEmpty { number = (number - 1) % ((all.count + size - 1) / size) + 1 }
         let start = (number - 1) * size
-        guard start < all.count else { return ([], all.count) }
-        return (Array(all[start..<min(start + size, all.count)]), all.count)
+        guard start < all.count else { return ([], pageCounts ? 0 : all.count) }
+        let rows = Array(all[start..<min(start + size, all.count)])
+        return (rows, pageCounts ? rows.count : all.count)
     }
 
     static func missing(_ field: String) -> JSONObject {
@@ -535,6 +571,11 @@ public final class MosyleStub: Transport, Sendable {
     /// `{"status": "OK", "response": [entry]}`: "OK" at the top on errors too, as Mosyle sends it.
     static func entry(_ entry: JSONObject) -> Data {
         json(["status": .string("OK"), "response": .array([.object(entry)])])
+    }
+
+    /// `{"status": "OK", "response": entry}`: the object response device groups answer with.
+    static func object(_ entry: JSONObject) -> Data {
+        json(["status": .string("OK"), "response": .object(entry)])
     }
 
     static func json(_ object: JSONObject) -> Data { Data(JSONValue.dumps(.object(object)).utf8) }

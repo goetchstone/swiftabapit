@@ -818,7 +818,7 @@ struct MosyleFailureTests {
     /// try answered with no rows, fewer or more rows where the page had three, or with another status, leaves that column out
     /// untried and keeps the page as it was read (the reviews of PR 22: an end answered to the last try read three devices as
     /// none, and one row as one).
-    @Test(arguments: [#"{"status":"OK","response":[{"status":"DEVICES_NOTFOUND","info":"No devices found"}]}"#,
+    @Test(arguments: [#"{"status":"OK","response":[{"status":"DEVICES_NOTFOUND","info":"none found"}]}"#,
                       #"{"status":"OK","response":[{"status":"MISSING_DATA","info":"Missing os"}]}"#,
                       #"{"status":"OK","response":[{"devices":[{"serial_number":"ONE"}],"rows":1}]}"#,
                       #"{"status":"OK","response":[{"devices":[{"serial_number":"T0"},{"serial_number":"T1"},{"serial_number":"T2"},{"serial_number":"T3"}],"rows":4}]}"#])
