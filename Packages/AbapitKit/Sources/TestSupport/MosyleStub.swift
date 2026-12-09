@@ -141,8 +141,8 @@ public final class MosyleStub: Transport, Sendable {
     /// Custom device attributes for one platform, as Mosyle keeps them, answered under `info` beside a status `OK`
     /// (Mosyle's own doc: Contracts/mosyle/operations.json).
     public func add(customAttributes: [JSONObject], os: String) { state.withLock { $0.customAttributes[os, default: []] += customAttributes } }
-    /// Admin-log entries, each with a `date` whose first ten characters are its day (`YYYY-MM-DD`): the filter's dates are
-    /// compared with them.
+    /// Admin-log entries as Mosyle's doc shows one (`action`, `details`, `username`, `action_date`, `ip`): the day in its
+    /// `action_date` (`YYYY-MM-DD`) is compared with the UTC days of the filter's two timestamps (assumed, check live).
     public func add(adminLogs: [JSONObject]) { state.withLock { $0.adminLogs += adminLogs } }
     /// The next request to `path` (on `host`, for page `page`, when given) answers `status`, with `body` (by default
     /// what Mosyle sends for that status: `INVALID_METHOD` for 405, `{"error": …}` otherwise) and `headers`. It
@@ -241,7 +241,7 @@ public final class MosyleStub: Transport, Sendable {
         let operation = object?["operation"]?.string ?? ""
         let waiter = state.withLock { state -> Int? in
             state.requests.append("\(method) \(host.rawValue)\(path) \(operation)".trimmingCharacters(in: .whitespaces))
-            guard let hold = state.hold, hold.path == path, !state.released, state.waiters < state.holdLimit ?? .max, (object?["options"]?["page"]?.int ?? 1) >= hold.fromPage else {
+            guard let hold = state.hold, hold.path == path, !state.released, state.waiters < state.holdLimit ?? .max, Self.pageAsked(object) >= hold.fromPage else {
                 return nil
             }
             if hold.skipping > 0 {
@@ -269,7 +269,7 @@ public final class MosyleStub: Transport, Sendable {
         guard url.query == nil else { throw StubFailure.unhandled("a query string on \(path): Mosyle reads take a body") }
 
         let (status, headers, body): (Int, [String: String], Data)
-        if let queued = dequeue(path: path, host: host, page: object?["options"]?["page"]?.int ?? 1) {
+        if let queued = dequeue(path: path, host: host, page: Self.pageAsked(object)) {
             (status, headers, body) = queued
         } else if method != "POST" {
             (status, headers, body) = (405, [:], Self.invalidMethod)
@@ -408,19 +408,57 @@ public final class MosyleStub: Transport, Sendable {
         return (200, [:], Self.json(["status": .string("OK"), "response": .object(entry)]))
     }
 
-    /// `/adminlogs`: the entries whose day falls within `filter_options`' `start_date` and `end_date` (`YYYY-MM-DD`, both
-    /// included), under `logs` with `rows` (the stub's guesses at the answer's shape). A filter without both dates, or with
-    /// another format, is unhandled: no source says what Mosyle does with one.
+    /// `/adminlogs`, as the contract row `/v1/adminlogs#` (Mosyle's doc) shapes it: a top-level `page` and `filter_options`
+    /// with `start_date` and `end_date` as timestamps (epoch seconds), each a string of digits; the answer is `logs` (50 a
+    /// page), `rows` (a string), `page_size` and `page`. A request without both timestamps, with a date in another form
+    /// (`YYYY-MM-DD`) or as a number, or with a page that is no number, is unhandled, so the test fails: the contract says
+    /// what Mosyle takes, never what it answers to anything else. Assumed (check live; docs/domains/mosyle.md): a page as a
+    /// number is taken too; `rows` counts every entry in the range; an entry is in the range when the UTC day of its
+    /// `action_date` lies between the UTC days of the two timestamps; past the last page the list is empty, or answers the
+    /// status `endLists(with:for:)` set.
     private func adminLogs(_ object: JSONObject) throws -> (Int, [String: String], Data) {
-        guard case .object(let filter)? = object["filter_options"], let start = filter["start_date"]?.string, let end = filter["end_date"]?.string,
-              [start, end].allSatisfy(Self.isDay) else {
+        guard case .object(let filter)? = object["filter_options"], let start = filter["start_date"]?.string.flatMap(Self.epoch),
+              let end = filter["end_date"]?.string.flatMap(Self.epoch), object["page"] == nil || Self.pageAsked(object) >= 1 else {
             throw StubFailure.unhandled("/v1/adminlogs \(JSONValue.dumps(.object(object)))")
         }
-        let rows = state.withLock { $0.adminLogs }.filter { row in
-            let day = String((row["date"]?.string ?? "").prefix(10))
-            return day >= start && day <= end
+        let (first, last) = (Self.day(start), Self.day(end))
+        let (all, ending) = state.withLock { ($0.adminLogs, $0.endOfList["/v1/adminlogs"]) }
+        let found = all.filter { row in
+            let day = row["action_date"]?.string ?? ""
+            return day >= first && day <= last
         }
-        return (200, [:], Self.entry(["logs": .array(rows.map(JSONValue.object)), "rows": .number(String(rows.count))]))
+        let asked = JSONValue.number(String(Self.pageAsked(object)))
+        let (rows, total) = page(found, ["page": asked])
+        if rows.isEmpty, let ending { return (200, [:], Self.entry(["status": .string(ending), "info": .string("Nothing found")])) }
+        return (200, [:], Self.entry(["logs": .array(rows.map(JSONValue.object)), "rows": .string(String(total)),
+                                      "page_size": .number(String(Self.serverPageSize)), "page": asked]))
+    }
+
+    /// The page a request asks for: `options.page`, or the top-level `page` of `/adminlogs` (a number, or a string of
+    /// digits); 1 without either, and 0 for one that is neither.
+    static func pageAsked(_ object: JSONObject?) -> Int {
+        if let page = object?["options"]?["page"]?.int { return page }
+        switch object?["page"] {
+        case nil: return 1
+        case .number(let text)?: return Int(text) ?? 0
+        case .string(let text)?: return epoch(text) ?? 0
+        default: return 0
+        }
+    }
+
+    /// A string of ASCII digits (1 to 12 of them) as its number: a timestamp in seconds, or a page.
+    static func epoch(_ text: String) -> Int? {
+        guard (1...12).contains(text.utf8.count), text.utf8.allSatisfy({ (0x30...0x39).contains($0) }) else { return nil }
+        return Int(text)
+    }
+
+    /// `YYYY-MM-DD` of the UTC day that holds `epoch`: written out here, not taken from the client.
+    static func day(_ epoch: Int) -> String {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.timeZone = TimeZone(secondsFromGMT: 0)
+        format.dateFormat = "yyyy-MM-dd"
+        return format.string(from: Date(timeIntervalSince1970: TimeInterval(epoch)))
     }
 
     /// The device list. A request asking `refusedLive` is refused as Mosyle refused it live. A request asking for a column this Mosyle lacks is refused with the answer Mosyle's doc shows
@@ -477,13 +515,6 @@ public final class MosyleStub: Transport, Sendable {
         let start = (number - 1) * Self.serverPageSize
         guard start < all.count else { return ([], all.count) }
         return (Array(all[start..<min(start + Self.serverPageSize, all.count)]), all.count)
-    }
-
-    /// `YYYY-MM-DD`, exactly: written out here, not taken from the client's own check.
-    static func isDay(_ text: String) -> Bool {
-        let scalars = Array(text.unicodeScalars)
-        guard scalars.count == 10 else { return false }
-        return scalars.indices.allSatisfy { $0 == 4 || $0 == 7 ? scalars[$0] == "-" : ("0"..."9").contains(scalars[$0]) }
     }
 
     static func missing(_ field: String) -> JSONObject {

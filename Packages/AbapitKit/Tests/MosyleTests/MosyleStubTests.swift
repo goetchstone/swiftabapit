@@ -187,10 +187,33 @@ struct MosyleStubTests {
         await #expect(throws: MosyleStub.StubFailure.self, "no dates") {
             _ = try await Self.post(stub, path: "/v1/adminlogs", headers: auth, body: #"{}"#)
         }
-        await #expect(throws: MosyleStub.StubFailure.self, "another date format") {
+        await #expect(throws: MosyleStub.StubFailure.self, "a date that isn't a timestamp") {
             _ = try await Self.post(stub, path: "/v1/adminlogs", headers: auth,
-                                    body: #"{"filter_options": {"start_date": "1730000000", "end_date": "1730086400"}}"#)
+                                    body: #"{"filter_options": {"start_date": "2025-12-01", "end_date": "2025-12-07"}}"#)
         }
+        await #expect(throws: MosyleStub.StubFailure.self, "timestamps as numbers: the contract row sends strings") {
+            _ = try await Self.post(stub, path: "/v1/adminlogs", headers: auth,
+                                    body: #"{"filter_options": {"start_date": 1765000000, "end_date": 1765090000}}"#)
+        }
+        await #expect(throws: MosyleStub.StubFailure.self, "a page that is no number") {
+            _ = try await Self.post(stub, path: "/v1/adminlogs", headers: auth,
+                                    body: #"{"page": "two", "filter_options": {"start_date": "1765000000", "end_date": "1765090000"}}"#)
+        }
+        // The control, the request the contract row shapes; its answer carries the row's keys, `rows` as a string.
+        stub.add(adminLogs: (0..<60).map { ["action_date": .string("2025-12-06"), "action": .string("Action \($0)")] })
+        func logs(_ body: String) async throws -> JSONValue? {
+            var request = URLRequest(url: URL(string: "https://businessapi.mosyle.com/v1/adminlogs")!)
+            request.httpMethod = "POST"
+            for (name, value) in auth { request.setValue(value, forHTTPHeaderField: name) }
+            request.httpBody = Data(body.utf8)
+            return JSONValue.parse(String(decoding: try await stub.send(request, limit: 1 << 20).0, as: UTF8.self))?["response"]?.array?.first
+        }
+        let first = try #require(try await logs(#"{"page": "1", "filter_options": {"start_date": "1765000000", "end_date": "1765090000"}}"#))
+        #expect(first["logs"]?.array?.count == 50 && first["rows"] == .string("60") && first["page_size"] == .number("50") && first["page"] == .number("1"))
+        let second = try #require(try await logs(#"{"page": 2, "filter_options": {"start_date": "1765000000", "end_date": "1765090000"}}"#))
+        #expect(second["logs"]?.array?.count == 10 && second["page"] == .number("2"))
+        let none = try #require(try await logs(#"{"filter_options": {"start_date": "1764892800", "end_date": "1764979199"}}"#))
+        #expect(none["logs"] == .array([]) && none["rows"] == .string("0"), "the day before, to its last second: 2025-12-05")
     }
 
     /// A device list with `specific_columns` answers those columns only, and one without answers every column: the

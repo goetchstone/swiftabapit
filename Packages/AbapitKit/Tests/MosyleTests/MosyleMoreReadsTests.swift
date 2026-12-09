@@ -111,27 +111,42 @@ struct MosyleMoreReadsTests {
         #expect(try await harness.client.deviceGroupMembers("1") == MosyleGroupMembers(name: "G", udids: []))
     }
 
-    @Test func adminLogsAskTheLastDaysAsUTCDaysAndKeepOnlyTheFieldsRead() async throws {
+    static func entry(_ day: String, _ action: String, by admin: String = "admin@example.com") -> JSONObject {
+        ["action_date": .string(day), "username": .string(admin), "action": .string(action)]
+    }
+
+    /// Epoch seconds of an ISO date, as the string the admin-log filter sends.
+    static func epoch(_ iso: String) throws -> String {
+        String(Int(try #require(ISODate.parse(iso)?.date).timeIntervalSince1970))
+    }
+
+    @Test func adminLogsAskTheLastDaysAsTimestampsAndKeepOnlyTheFieldsRead() async throws {
         let harness = try await Harness()
+        var withSecret = Self.entry("2026-11-10", "Updated profile")
+        withSecret["password"] = .string("CANARY-SECRET")
         harness.stub.add(adminLogs: [
-            ["date": .string("2026-11-10 09:00:00"), "user": .string("admin@example.com"), "action": .string("Updated profile"),
-             "password": .string("CANARY-SECRET")],
-            ["date": .string("2026-11-04 23:59:59"), "user": .string("it@example.com"), "action": .string("Too old")],
-            ["date": .string("2026-11-05 00:00:00"), "email": .string("it@example.com"), "description": .string("Signed in"),
-             "ip": .string("192.0.2.1")],
+            withSecret,
+            Self.entry("2026-11-04", "Too old", by: "it@example.com"),
+            ["action_date": .string("2026-11-05"), "email": .string("it@example.com"), "description": .string("Signed in"), "ip": .string("192.0.2.1")],
         ])
         // 02:00 UTC: on a Mac west of Greenwich still the 10th, and the days are UTC's (the review's M12).
         let now = try #require(ISODate.parse("2026-11-11T02:00:00Z")?.date)
         let records = try await harness.client.adminLogs(days: 7, now: now)
-        let options = try #require(harness.stub.bodies.last?["filter_options"]?.object)
-        #expect(options["start_date"] == .string("2026-11-05") && options["end_date"] == .string("2026-11-11"))
-        #expect(harness.stub.bodies.last?["operation"] == nil && harness.stub.bodies.last?["options"] == nil)
+        // The request Mosyle's doc shows: a top-level page and two timestamps, all three strings; no operation, no options.
+        let asked = harness.stub.bodies.filter { $0["filter_options"] != nil }
+        #expect(asked.map { $0["page"] } == [.string("1"), .string("2")], "the page after the last is asked for: it is empty")
+        for body in asked {
+            #expect(body["filter_options"] == .object(["start_date": .string(try Self.epoch("2026-11-05T00:00:00Z")),
+                                                       "end_date": .string(try Self.epoch("2026-11-11T02:00:00Z"))]))
+            #expect(body["operation"] == nil && body["options"] == nil && Set(body.keys) == ["page", "filter_options"])
+        }
         #expect(records.items.map { $0.attributes["action"]?.string } == ["Updated profile", "Signed in"])
         #expect(records.items.map { $0.attributes["admin"]?.string } == ["admin@example.com", "it@example.com"])
+        #expect(records.items.map { $0.attributes["when"]?.string } == ["2026-11-10", "2026-11-05"])
         #expect(records.items.last?.attributes["ip"] == .string("192.0.2.1"))
         #expect(!Self.dumps(records.items).contains("CANARY"))
         #expect(records.unread == ["password"])
-        #expect(records.total == 2)
+        #expect(records.total == 2 && !records.truncated)
     }
 
     @Test func adminLogsAreBoundedToAYear() async throws {
@@ -140,14 +155,72 @@ struct MosyleMoreReadsTests {
         _ = try await harness.client.adminLogs(days: 0, now: now)
         _ = try await harness.client.adminLogs(days: 10_000, now: now)
         let asked = harness.stub.bodies.compactMap { $0["filter_options"]?["start_date"]?.string }
-        #expect(asked == ["2026-11-11", "2025-11-12"])
+        #expect(asked == [try Self.epoch("2026-11-11T00:00:00Z"), try Self.epoch("2025-11-12T00:00:00Z")])
+    }
+
+    /// An answer in the shape Mosyle's own doc shows (its keys and types, with values made up here; the entry's date was
+    /// once never read): the entry's day is its `when`, `details` (an object) is named and never kept,
+    /// and `rows` is read though it is a string.
+    @Test func theAnswerMosylesDocShowsIsRead() async throws {
+        let harness = try await Harness()
+        let entry = #"{"action":"Renamed a group","details":{"Note":"CANARY-DETAIL","Count":3},"username":"admin@example.com","action_date":"2026-03-01","ip":"192.0.2.7"}"#
+        harness.stub.queue(200, for: "/v1/adminlogs", page: 1,
+                           body: #"{"status":"OK","response":[{"logs":[\#(entry)],"rows":"1","page_size":50,"page":1}]}"#)
+        let records = try await harness.client.adminLogs(days: 7, now: Date(timeIntervalSince1970: 1_800_000_000))
+        #expect(records.items.count == 1 && records.total == 1 && !records.truncated)
+        let read = try #require(records.items.first?.attributes)
+        #expect(read["when"] == .string("2026-03-01") && read["admin"] == .string("admin@example.com") && read["action"] == .string("Renamed a group"))
+        #expect(read["ip"] == .string("192.0.2.7"))
+        #expect(records.unread == ["details"])
+        #expect(!Self.dumps(records.items).contains("CANARY"), "an object's values are never kept")
+    }
+
+    /// Mosyle's doc: the log isn't sent in one request. Every page is read (once it was one request: 50 of 120), two
+    /// equal entries on a day stay two, and the cap marks the result.
+    @Test func adminLogsAreReadToTheirLastPage() async throws {
+        let now = try #require(ISODate.parse("2026-11-11T08:00:00Z")?.date)
+        let entries = (0..<120).map { Self.entry("2026-11-1\($0 % 2)", "Signed in", by: "admin\($0 % 40)@example.com") }
+        let harness = try await Harness()
+        harness.stub.add(adminLogs: entries)
+        let records = try await harness.client.adminLogs(days: 7, now: now)
+        #expect(records.items.count == 120 && records.total == 120 && !records.truncated)
+        #expect(harness.stub.bodies.compactMap { $0["page"]?.string } == ["1", "2", "3", "4"])
+        let capped = try await Harness(pageCap: 2)
+        capped.stub.add(adminLogs: entries)
+        let cut = try await capped.client.adminLogs(days: 7, now: now)
+        #expect(cut.items.count == 100 && cut.total == 120 && cut.truncated)
+        // A cap page that is the last page with rows is marked too: it may be the end, and that isn't known.
+        let exact = try await Harness(pageCap: 3)
+        exact.stub.add(adminLogs: entries)
+        #expect(try await exact.client.adminLogs(days: 7, now: now).truncated)
+    }
+
+    /// A tenant that ignores `page` sends the first page again: the walk ends there, and Mosyle's count says the rest.
+    @Test func anAdminLogThatIgnoresThePageEndsAtTheRepeat() async throws {
+        let harness = try await Harness()
+        harness.stub.add(adminLogs: (0..<120).map { Self.entry("2026-11-10", "Action \($0)") })
+        harness.stub.ignorePaging()
+        let records = try await harness.client.adminLogs(days: 7, now: try #require(ISODate.parse("2026-11-11T08:00:00Z")?.date))
+        #expect(records.items.count == 50 && records.total == 120 && !records.truncated)
+        #expect(harness.stub.bodies.compactMap { $0["page"]?.string } == ["1", "2"])
+    }
+
+    /// No source shows what the log answers past its last page: a status there is an error, never the end (a guessed end
+    /// status that Mosyle sends for an error would read as an empty log).
+    @Test func aStatusPastTheLastPageOfTheAdminLogIsAnError() async throws {
+        let harness = try await Harness()
+        harness.stub.add(adminLogs: [Self.entry("2026-11-10", "Signed in")])
+        harness.stub.endLists(with: "LOGS_NOTFOUND", for: "/v1/adminlogs")
+        await #expect(throws: MosyleAPIError.status(.unknown("LOGS_NOTFOUND"), info: "Nothing found")) {
+            try await harness.client.adminLogs(days: 7, now: try #require(ISODate.parse("2026-11-11T08:00:00Z")?.date))
+        }
     }
 
     @Test func adminLogsOfAnotherShapeOrStatusAreAnError() async throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let shaped = try await Harness()
         shaped.stub.queue(200, for: "/v1/adminlogs", body: #"{"status":"OK","response":[{"entries":[]}]}"#)
-        await #expect(throws: MosyleAPIError.malformed("it has no logs or adminlogs or admin_logs list and no end-of-list status")) {
+        await #expect(throws: MosyleAPIError.malformed("it has no logs list and no end-of-list status")) {
             try await shaped.client.adminLogs(days: 1, now: now)
         }
         let ended = try await Harness()
@@ -166,6 +239,8 @@ struct MosyleMoreReadsTests {
         #expect(MosyleAdapter.customAttribute([:], os: "mac").0.id == "")
         #expect(MosyleAdapter.adminLog(["date": .string("1700000000")]).0.attributes["when"] == .string("2023-11-14T22:13:20Z"))
         #expect(MosyleAdapter.adminLog(["date": .string("2026-11-10 09:00:00")]).0.attributes["when"] == .string("2026-11-10 09:00:00"))
+        #expect(MosyleAdapter.adminLog(["date": .string("2026-11-10 09:00:00"), "action_date": .string("2026-11-09")]).0.attributes["when"]
+                == .string("2026-11-09"), "the documented field first")
         #expect(Python.title("a\u{10D70}B") == "A\u{10D70}B", "a character Python doesn't know isn't cased")
         #expect(Python.strip("\u{1C} a\u{3000}") == "a")
     }
@@ -173,10 +248,12 @@ struct MosyleMoreReadsTests {
     /// Each builder makes a request the session lets through as a read, as it will be sent.
     @Test func theNewBuildersAreReadsAsSent() {
         for request in [MosyleRead.customAttributes(os: "ios"), MosyleRead.deviceGroupInfo(id: "1"),
-                        MosyleRead.deviceGroupInfo(id: "1", compliance: .noncompliant), MosyleRead.adminLogs(start: "2026-01-01", end: "2026-01-02")] {
+                        MosyleRead.deviceGroupInfo(id: "1", compliance: .noncompliant), MosyleRead.adminLogs(start: 1_764_979_200, end: 1_765_065_600, page: 3)] {
             #expect(MosyleRead.isAllowed(request), "\(request.template)")
         }
-        #expect(MosyleRead.isDay("2026-01-01") && !MosyleRead.isDay("2026-1-01") && !MosyleRead.isDay("2026-01-01T") && !MosyleRead.isDay("2026/01/01"))
+        // The body in the shape of the example in Mosyle's doc: a page and two timestamps, all three strings.
+        let body = MosyleRead.adminLogs(start: 1_764_979_200, end: 1_765_065_600, page: 1).body.flatMap { JSONValue.parse(String(decoding: $0, as: UTF8.self)) }
+        #expect(body == .object(["page": .string("1"), "filter_options": .object(["start_date": .string("1764979200"), "end_date": .string("1765065600")])]))
     }
 }
 

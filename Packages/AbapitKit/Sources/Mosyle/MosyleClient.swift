@@ -82,14 +82,16 @@ public struct MosyleColumns: Sendable, Equatable {
     }
 }
 
-/// Records read in a shape no source shows (custom device attributes, admin-log entries), cut to the fields this app
-/// guesses at, and the names of the fields it didn't read (sorted, unique): a screen says them, so a wrong guess is seen on
+/// Records read by field name (custom device attributes, admin-log entries), cut to the fields this app reads, and the
+/// names of the fields it didn't read (sorted, unique): a screen says them, so a field this app doesn't know is seen on
 /// the first live read, never silent (invariant 8). Only names, never values (invariant 11).
 public struct MosyleRecords: Sendable {
     public let items: [Resource]
     public let unread: [String]
-    /// Mosyle's own `rows` beside the list, when it sent one: more than `items` holds means the list was cut.
+    /// The largest `rows` Mosyle sent beside a page, when it sent one: more than `items` holds means the list was cut.
     public let total: Int?
+    /// The walk stopped at the page cap with rows on its last page: the list may be incomplete.
+    public let truncated: Bool
 }
 
 /// A device group's members (`get_info`): their UDIDs, as Mosyle lists them, and the group's name.
@@ -211,7 +213,7 @@ public actor MosyleClient {
                 unread += names
             }
         }
-        return MosyleRecords(items: items, unread: Self.unique(unread), total: nil)
+        return MosyleRecords(items: items, unread: Self.unique(unread), total: nil, truncated: false)
     }
 
     /// A device group's members, only the compliant or the non-compliant ones when `compliance` says. The answer is an
@@ -228,34 +230,32 @@ public actor MosyleClient {
         return MosyleGroupMembers(name: group["name"]?.string, udids: udids)
     }
 
-    /// The admin audit log for the last `days` days (1 to 365), today included, as UTC days: one read, not paged. Not yet
-    /// as the contract says: Mosyle's doc pages this log and gives its dates as epoch seconds (`Contracts/mosyle/
-    /// operations.json`, `/v1/adminlogs#`), so at most its first page is read (docs/domains/mosyle.md, "Assumed, check
-    /// live"). Mosyle's `rows`, when sent, is kept beside the entries, so a cut list can be said.
+    /// The admin audit log for the last `days` days (1 to 365), today included: from 00:00:00 UTC of the first day to
+    /// `now`, as epoch seconds, paged as Mosyle's doc says the log is (`Contracts/mosyle/operations.json`). The walk ends
+    /// at an empty page, at a page Mosyle already sent (a tenant that ignores `page`: an entry carries a day, not a time,
+    /// so two entries may be equal and only a whole page is compared), or at the cap, which marks the result `truncated`.
+    /// No source shows what the log answers past its last page, so a status there is an error, never the end. The largest
+    /// `rows` Mosyle sent is kept beside the entries, so a cut list can be said.
     public func adminLogs(days: Int, now: Date = Date()) async throws -> MosyleRecords {
         let days = min(max(days, 1), 365)
-        let request = MosyleRead.adminLogs(start: Self.day(now.addingTimeInterval(-Double(days - 1) * 86_400)), end: Self.day(now))
-        let envelope = try await envelope(request)
-        guard case .rows(let rows) = try Self.page(envelope, ["logs", "adminlogs", "admin_logs"], []) else {
-            return MosyleRecords(items: [], unread: [], total: envelope.total)
+        let end = max(Int(now.timeIntervalSince1970), 0)
+        let start = max(end - end % 86_400 - (days - 1) * 86_400, 0)
+        var items: [Resource] = [], unread: [String] = [], pages: Set<String> = [], total: Int?, truncated = false
+        try await walk({ page in
+            let envelope = try await self.envelope(MosyleRead.adminLogs(start: start, end: end, page: page))
+            if let rows = envelope.total { total = max(total ?? rows, rows) }
+            return envelope
+        }, keys: ["logs"], endOfList: []) { rows, capped in
+            guard pages.insert(JSONValue.dumps(.array(rows.map(JSONValue.object)))).inserted else { return false }
+            for row in rows {
+                let (item, names) = MosyleAdapter.adminLog(row)
+                items.append(item)
+                unread += names
+            }
+            truncated = capped
+            return true
         }
-        var items: [Resource] = [], unread: [String] = []
-        for row in rows {
-            let (item, names) = MosyleAdapter.adminLog(row)
-            items.append(item)
-            unread += names
-        }
-        return MosyleRecords(items: items, unread: Self.unique(unread), total: envelope.total)
-    }
-
-    /// `YYYY-MM-DD` of `date` in UTC.
-    static func day(_ date: Date) -> String {
-        let parts = Calendar(identifier: .gregorian).dateComponents(in: TimeZone(secondsFromGMT: 0)!, from: date)
-        func pad(_ value: Int?, _ width: Int) -> String {
-            let text = String(value ?? 0)
-            return String(repeating: "0", count: max(0, width - text.count)) + text
-        }
-        return "\(pad(parts.year, 4))-\(pad(parts.month, 2))-\(pad(parts.day, 2))"
+        return MosyleRecords(items: items, unread: Self.unique(unread), total: total, truncated: truncated)
     }
 
     static func unique(_ names: [String]) -> [String] {

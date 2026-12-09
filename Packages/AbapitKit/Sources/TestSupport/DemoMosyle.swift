@@ -132,9 +132,9 @@ public enum DemoMosyle {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
         format.timeZone = TimeZone(secondsFromGMT: 0)
-        format.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        format.dateFormat = "yyyy-MM-dd"
         stub.add(adminLogs: actions.enumerated().map { offset, action in
-            ["date": .string(format.string(from: now - Double(offset) * 2.6 * 86_400 - 3_600)), "user": .string(admins[offset % admins.count]),
+            ["action_date": .string(format.string(from: now - Double(offset) * 2.6 * 86_400 - 3_600)), "username": .string(admins[offset % admins.count]),
              "action": .string(action), "ip": .string("192.0.2.\(10 + offset)")]
         })
     }

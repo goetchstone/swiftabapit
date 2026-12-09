@@ -348,7 +348,7 @@ public final class MosyleModel {
                 case .adminLog:
                     let records = try await client.adminLogs(days: days)
                     self?.finish(\.adminLog, token, records.items.enumerated().map { RecordRow(log: $0.element, index: $0.offset) },
-                                 unread: records.unread, total: records.total)
+                                 truncated: records.truncated, unread: records.unread, total: records.total)
                 }
             } catch is CancellationError {
                 return

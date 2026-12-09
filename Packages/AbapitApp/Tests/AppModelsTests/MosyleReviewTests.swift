@@ -11,12 +11,13 @@ import TestSupport
 @Suite("Mosyle screens: the review's findings")
 @MainActor
 struct MosyleReviewTests {
-    static func daysAgo(_ days: Double) -> String { MosyleScreenTests.day(Date().addingTimeInterval(-days * 86_400)) }
+    /// The UTC day `days` days ago, as an admin-log entry carries it (`YYYY-MM-DD`).
+    static func daysAgo(_ days: Double) -> String { String(MosyleScreenTests.day(Date().addingTimeInterval(-days * 86_400)).prefix(10)) }
     static let loaded = MosyleScreenTests.loaded
 
     static func twoEntries(_ world: World) {
-        world.mosyleStub.add(adminLogs: [["date": .string(daysAgo(20)), "user": .string("old@example.com"), "action": .string("Twenty days ago")],
-                                         ["date": .string(daysAgo(0)), "user": .string("ada@example.com"), "action": .string("Today")]])
+        world.mosyleStub.add(adminLogs: [["action_date": .string(daysAgo(20)), "username": .string("old@example.com"), "action": .string("Twenty days ago")],
+                                         ["action_date": .string(daysAgo(0)), "username": .string("ada@example.com"), "action": .string("Today")]])
     }
 
     /// R1: another range reads from nothing: the last range's rows never show under its banner, mid-read or after a failure.
@@ -63,7 +64,8 @@ struct MosyleReviewTests {
         #expect(world.mosyle.adminLog.total == 1, "the superseded read's count replaced the newer one's")
         #expect(Self.loaded(world.mosyle.adminLog.state))
         #expect(world.mosyle.adminLog.partialCount == nil)
-        #expect(world.mosyleStub.requests.filter { $0.contains("/v1/adminlogs") }.count == 2)
+        // Two reads, each from its first page (the log is paged: the 7-day read also asked its empty second page).
+        #expect(world.mosyleStub.bodies.filter { $0["filter_options"] != nil && $0["page"] == .string("1") }.count == 2)
     }
 
     /// The check after the device page loop: a Refresh cancels the first read, whose stream then ends without an error, so
@@ -138,6 +140,27 @@ struct MosyleReviewTests {
         #expect(world.mosyle.members.group == "G2")
     }
 
+    /// The admin log is read to its last page; cut at the page cap, its banner says so and Mosyle's count is said beside it
+    /// (it was read in one request: 50 of 120, with nothing said when `rows` is a page's count).
+    @Test func theAdminLogIsReadWholeOrSaysItWasCut() async throws {
+        let entries: [JSONObject] = (0..<120).map {
+            ["action_date": .string(Self.daysAgo(0)), "username": .string("ada@example.com"), "action": .string("Action \($0)")]
+        }
+        let whole = try await World.make(mosyle: true)
+        whole.mosyleStub.add(adminLogs: entries)
+        whole.mosyle.load()
+        whole.mosyle.tab = .adminLog
+        await eventually("admin log") { Self.loaded(whole.mosyle.adminLog.state) }
+        #expect(whole.mosyle.adminLog.rows.count == 120 && whole.mosyle.adminLog.isWhole && whole.mosyle.note(.adminLog) == nil)
+        let cut = try await World.make(mosyle: true, mosylePageCap: 1)
+        cut.mosyleStub.add(adminLogs: entries)
+        cut.mosyle.load()
+        cut.mosyle.tab = .adminLog
+        await eventually("cut") { Self.loaded(cut.mosyle.adminLog.state) }
+        #expect(cut.mosyle.adminLog.rows.count == 50 && cut.mosyle.adminLog.truncated && !cut.mosyle.adminLog.isWhole)
+        #expect(cut.mosyle.note(.adminLog) == "Mosyle counts 120 entries; it sent 50.")
+    }
+
     /// M24: a range chosen before the admin log was ever shown reads nothing; showing it reads that range.
     @Test func aRangeChosenBeforeTheLogIsShownReadsNothing() async throws {
         let world = try await World.make(mosyle: true)
@@ -147,13 +170,14 @@ struct MosyleReviewTests {
         #expect(world.mosyle.adminLog.state == .idle && !world.mosyleStub.requests.contains { $0.contains("adminlogs") })
         world.mosyle.tab = .adminLog
         await eventually("admin log") { Self.loaded(world.mosyle.adminLog.state) }
-        #expect(world.mosyleStub.bodies.last?["filter_options"]?["start_date"]?.string == String(Self.daysAgo(6).prefix(10)))
+        let start = try #require(world.mosyleStub.bodies.last?["filter_options"]?["start_date"]?.string.flatMap(Int.init))
+        #expect(start % 86_400 == 0 && MosyleScreenTests.day(Date(timeIntervalSince1970: Double(start))).hasPrefix(Self.daysAgo(6)), "midnight UTC, six days back")
     }
 
     /// R2: a guessed field holding an object or a list is never kept: not on screen, not in the CSV; its name is said.
     @Test func aContainerInAGuessedFieldIsNamedNeverExported() async throws {
         let world = try await World.make(mosyle: true)
-        world.mosyleStub.add(adminLogs: [["date": .string(Self.daysAgo(0)), "user": .string("ada@example.com"),
+        world.mosyleStub.add(adminLogs: [["action_date": .string(Self.daysAgo(0)), "username": .string("ada@example.com"),
                                           "action": .object(["payload": .object(["wifi_password": .string("CANARY-PSK")])]),
                                           "description": .string("Updated a profile")]])
         world.mosyleStub.add(customAttributes: [["name": .string("Cost centre"), "source": .object(["api_token": .string("CANARY-TOKEN")]),
