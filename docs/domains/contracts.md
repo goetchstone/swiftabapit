@@ -34,9 +34,9 @@ workflow's shape.
   report, and a body is cut at 60,000 bytes (GitHub refuses over 65,536 characters).
 - `Tests/Fixtures/docc/<scope>/<slug>.{request,response}.json` — every JSON example Apple wrote.
 - `Contracts/mosyle/operations.json` — hand-written in Phase 7 from the plan's Appendix C, a source per row.
-- `scripts/device_management_schemas.py` and `Contracts/device-management/profiles-27.0.json`: every MDM profile
-  payload in apple/device-management at the pinned `09f249a0` (Release-v27.0). That is 127 payload files (121 payload
-  types: `com.apple.MCX` is split over six files, `com.apple.extensiblesso` over two) and 2,321 keys, each with its
+- `scripts/device_management_schemas.py` and `Contracts/device-management/profiles-27.2.json`: every MDM profile
+  payload in apple/device-management at the pinned `9e7fdbe2` (Release-v27.2). That is 127 payload files (121 payload
+  types: `com.apple.MCX` is split over six files, `com.apple.extensiblesso` over two) and 2,324 keys, each with its
   path, type, value type and presence, and each payload's supported OS. `describedAsSecret` marks the 45 keys whose
   description is a secret's (the script's `SECRET`; never a flag); the descriptions themselves aren't stored.
   - How it's fetched: HTTPS from `api.github.com` (the tree, once) and `raw.githubusercontent.com` (each file at
@@ -55,8 +55,10 @@ workflow's shape.
     apple/device-management's release branch each week and opens one issue per new head, listing the profile schemas
     that changed. It never moves the pin: that is the operator's decision. The job opens an issue only when none is open for
     that head, so closing it does not end it: while the pin is behind, a new issue is created every week. Staying on the
-    current pin therefore means a weekly reminder; the way to stop it is to move the pin (or leave the issue open). The release branch is at Release-v27.2 (2026-10-27, one profile schema changed: the SSO payload gains
-    `AlwaysUseLoginUI` and an `AdditionalHTTPHeaders` dictionary, whose values the header rule masks).
+    current pin therefore means a weekly reminder; the way to stop it is to move the pin (or leave the issue open).
+    The pin moved from Release-v27.0 to Release-v27.2 by the operator's decision of 2026-12-09 (one profile schema
+    changed: the SSO payload gained `AlwaysUseLoginUI` and an `AdditionalHTTPHeaders` dictionary, whose values the header
+    rule masks and `ProfileSchemaContractTests` holds on `secrets`).
 - `.github/workflows/contracts-drift.yml` — weekly. One open drift issue at a time. Its body names what moved
   (`contract_summary.py`) and carries a fingerprint of the diff; a crawl whose diff the open issue hasn't reported is
   added to it as a comment; the whole diff is in the run's summary. Until 2026-12-04 a run that found an open issue said
