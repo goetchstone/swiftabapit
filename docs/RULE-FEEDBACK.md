@@ -27,6 +27,19 @@ its entries on parity copying the reference's defects, the reviewer's checkout c
 stacked PRs closing, invisible characters from an editing tool and the wrong GitHub account all apply
 here and are already wired into the skills.
 
+## 2026-12-09 — "Fail like the APIs" left the stub's ordinary answers to convention
+- **What happened:** a review on 2026-11-18 (failure-log 2026-12-09, "the Mosyle stub kept answers no source shows"):
+  seven of `MosyleStub`'s answers (the login's body, the 405's, the Logs Stream host's 401, a user-group list with
+  nothing to send, the admin log's `rows`, any `os`, `rows` always the total) were its own choice, and changing six broke
+  no test; a walk that trusted `rows` on a later page passed every Mosyle test.
+- **Invariant in force:** #5 (the stubs fail like the APIs).
+- **Why it didn't hold:** weak wording. #5 names "each failure mode"; a success body, a field's type and what a count
+  means aren't failure modes, so they were left to convention.
+- **Would a rule have caught it?** only if enforced differently: a stub test that holds each answer to its contract row
+  or pins it as an assumption, and each reading a source leaves open (what `rows` counts) run both ways.
+- **Enforcement home if changed:** tripwire test (`everyAnswerIsTheContractsOrAPinnedAssumption`, `noWalkTrustsRows`);
+  the wording of #5 and of `add-api-operation` only through `improve-rules`.
+
 ## 2026-12-09 — A claim said "recorded" and no recording existed
 - **What happened:** the Mosyle runbook, the stub and the plan said Mosyle sends 50 rows whatever `page_size` asks, and
   that abapit "recorded" it. No recording exists: `Tests/Fixtures/recorded/`, which CLAUDE.md names twice, is absent, and

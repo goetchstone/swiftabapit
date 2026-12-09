@@ -122,6 +122,25 @@ struct MosyleClientTests {
         #expect(try await harness.devices().flatMap(\.items).map(\.id) == ["SAME", "OTHER"])
     }
 
+    /// No walk trusts `rows`: whether it is the overall total or the page's own count is unconfirmed, and a walk that
+    /// stopped once a page held as many rows as `rows` says would lose every row past the second page on a tenant that
+    /// counts by page (defect 2's shape again).
+    @Test(arguments: [false, true])
+    func noWalkTrustsRows(pageCounts: Bool) async throws {
+        let harness = try await Harness()
+        if pageCounts { harness.stub.rowsArePageCounts() }
+        harness.stub.add(devices: Self.devices(120, os: "mac"), os: "mac")
+        harness.stub.add(users: Self.users(120))
+        harness.stub.add(userGroups: (0..<120).map { ["idusergroup": .string("UG\($0)"), "name": .string("Group \($0)")] })
+        harness.stub.add(deviceGroups: (0..<120).map { ["id": .string("DG\($0)"), "name": .string("Group \($0)")] }, os: "mac")
+        #expect(try await harness.devices().flatMap(\.items).count == 120)
+        let users = try await harness.client.users(), userGroups = try await harness.client.userGroups()
+        let deviceGroups = try await harness.client.deviceGroups()
+        #expect(users.items.count == 120 && !users.truncated, "users")
+        #expect(userGroups.items.count == 120 && !userGroups.truncated, "user groups")
+        #expect(deviceGroups.items.count == 120 && !deviceGroups.truncated, "device groups")
+    }
+
     /// Defect 3: a status inside an HTTP 200 is an error, not an empty list; an unknown one fails closed. The device
     /// list's `UNKNOWN_COLUMNS` asks again without its columns first (`MosyleFailureTests`); a user list's is the error.
     @Test(arguments: ["MISSING_DATA", "UNKNOWN_COLUMNS", "SOMETHING_NEW"])

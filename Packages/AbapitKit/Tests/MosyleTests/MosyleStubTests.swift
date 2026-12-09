@@ -46,6 +46,17 @@ struct MosyleStubTests {
         return root?["response"]?.array?.first?["status"]?.string ?? root?["response"]?["status"]?.string
     }
 
+    /// The stub's answer, its HTTP status and its body as JSON.
+    static func answer(_ stub: MosyleStub, host: String = "businessapi.mosyle.com", method: String = "POST", path: String,
+                       headers: [String: String], body: String) async throws -> (Int, JSONValue?) {
+        var request = URLRequest(url: URL(string: "https://\(host)\(path)")!)
+        request.httpMethod = method
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        request.httpBody = Data(body.utf8)
+        let (data, response) = try await stub.send(request, limit: 1 << 20)
+        return (response.statusCode, JSONValue.parse(String(decoding: data, as: UTF8.self)))
+    }
+
     /// The entry of the stub's answer to a device list asking for `columns` (a JSON array), which must be a column refusal:
     /// HTTP 400, as the live list asking 33 columns was answered on 2026-11-19 (its body unseen; the code is assumed).
     static func refusal(_ stub: MosyleStub, _ jwt: String, _ columns: String) async throws -> JSONValue? {
@@ -155,11 +166,14 @@ struct MosyleStubTests {
         query.httpBody = Data(#"{"operation": "list", "options": {"os": "mac"}}"#.utf8)
         await #expect(throws: MosyleStub.StubFailure.self, "a query string") { _ = try await stub.send(query, limit: 1 << 20) }
         #expect(try await Self.status(stub, path: "/v1/devices", headers: auth, body: #"{"operation": "list", "options": {}}"#) == "MISSING_DATA")
-        #expect(try await Self.status(stub, path: "/v1/devicegroups", headers: auth,
-                                      body: #"{"operation": "list_devicegroup", "options": {"page": 1}}"#) == "MISSING_DATA")
         #expect(try await Self.status(stub, path: "/v1/devices", headers: auth, body: #"{"operation": "list", "options": {"os": ""}}"#) == "MISSING_DATA")
-        #expect(try await Self.status(stub, path: "/v1/devicegroups", headers: auth,
-                                      body: #"{"operation": "list_devicegroup", "options": {"os": "", "page": 1}}"#) == "MISSING_DATA")
+        // A device group list without `os`: HTTP 400, `MISSING_DATA` in an object response, as live Mosyle answered it.
+        let missing = JSONValue.parse(#"{"status": "OK", "response": {"status": "MISSING_DATA", "info": "Missing os"}}"#)
+        for options in [#"{"page": 1}"#, #"{"os": "", "page": 1}"#] {
+            let answer = try await Self.answer(stub, path: "/v1/devicegroups", headers: auth,
+                                               body: #"{"operation": "list_devicegroup", "options": \#(options)}"#)
+            #expect(answer.0 == 400 && answer.1 == missing, "device groups, options \(options)")
+        }
         #expect(try await Self.refusal(stub, jwt, #"[1]"#)?["status"] == .string("UNKNOWN_COLUMNS"), "a column name that isn't a string")
         #expect(stub.columnRefusals == 1)
         #expect(try await Self.status(stub, path: "/v1/devices", headers: auth,
@@ -262,6 +276,118 @@ struct MosyleStubTests {
         #expect(try await read(["Authorization": logs]) == 401, "no token")
         now.advance(3601)
         #expect(try await read(["accessToken": "logs-token", "Authorization": logs]) == 401, "an expired JWT")
+    }
+
+    /// Every answer the stub gives follows its read's row in `Contracts/mosyle/operations.json`, or is the stub's own
+    /// choice where no row shows it (assumed, check live: docs/domains/mosyle.md), pinned here so it can't drift silently.
+    /// Info texts beside an end status are the stub's own, never Mosyle's words.
+    @Test func everyAnswerIsTheContractsOrAPinnedAssumption() async throws {
+        let stub = MosyleStub()
+        stub.register(.init(accessToken: "access-token", email: "admin@example.com", password: "pw", logsToken: "logs-token"))
+        let logsHost = "businessapilogs.mosyle.com"
+
+        // Recorded or documented, though no contract row holds them: the login's keys (Postman, the doc), a non-POST's
+        // 405 and the Logs Stream host's 401 (recorded 2026-10-16); the business host's 401 (plan §3.5).
+        let login = try await Self.answer(stub, path: "/v1/login", headers: ["accessToken": "access-token"],
+                                          body: #"{"email": "admin@example.com", "password": "pw"}"#)
+        #expect(login.0 == 200 && login.1 == JSONValue.parse(#"{"UserID": "7301", "email": "admin@example.com"}"#), "the login's body")
+        let get = try await Self.answer(stub, method: "GET", path: "/v1/devices", headers: [:], body: "{}")
+        #expect(get.0 == 405 && get.1 == JSONValue.parse(#"{"status": 405, "message": "INVALID_METHOD"}"#), "the 405's body")
+        let refused = try await Self.answer(stub, path: "/v1/devices", headers: [:], body: #"{"operation": "list", "options": {"os": "mac"}}"#)
+        #expect(refused.0 == 401 && refused.1 == JSONValue.parse(#"{"error": "Unauthorized"}"#), "the business host's 401")
+        let businessLogin = try await Self.answer(stub, path: "/v1/login", headers: [:], body: "{}")
+        #expect(businessLogin.0 == 401 && businessLogin.1 == JSONValue.parse(#"{"error": "Invalid credentials"}"#), "a refused login, business host")
+        let logsRead = try await Self.answer(stub, host: logsHost, path: "/v1/logsstream", headers: [:], body: #"{"LogType": ["dns"], "page": 1}"#)
+        #expect(logsRead.0 == 401 && logsRead.1 == JSONValue.parse(#"{"status": "Unauthorized", "response": {"error": "Unauthorized"}}"#),
+                "the Logs Stream host's 401")
+        let logsLogin = try await Self.answer(stub, host: logsHost, path: "/v1/login", headers: [:], body: "{}")
+        #expect(logsLogin.0 == 401 && logsLogin.1 == JSONValue.parse(#"{"status": "Unauthorized", "response": {"error": "Invalid credentials"}}"#),
+                "a refused login, Logs Stream host")
+
+        let jwt = try #require(try await Self.login(stub).1)
+        let auth = ["accessToken": "access-token", "Authorization": jwt]
+        func entry(_ path: String, _ body: String) async throws -> JSONValue? {
+            let answer = try await Self.answer(stub, path: path, headers: auth, body: body)
+            #expect(answer.0 == 200, "\(path) \(body)")
+            return answer.1?["response"]?.array?.first ?? answer.1?["response"]
+        }
+
+        // The user groups' row: USERGROUP_NOTFOUND when none is found; past the last page as well (assumed); the switch.
+        let groups = #"{"operation": "list_usergroup", "options": {"page": 1}}"#
+        let notFound = JSONValue.parse(#"{"status": "USERGROUP_NOTFOUND", "info": "\#(MosyleStub.noneFound)"}"#)
+        #expect(try await entry("/v1/usergroups", groups) == notFound, "no user groups")
+        stub.add(userGroups: [["idusergroup": .string("UG-1"), "name": .string("Pinecone")]])
+        let one = try #require(try await entry("/v1/usergroups", groups))
+        #expect(one == JSONValue.parse(#"{"usergroups": [{"idusergroup": "UG-1", "name": "Pinecone"}], "rows": 1, "page": 1, "page_size": 50}"#),
+                "the row's keys: rows, page, page_size")
+        #expect(try await entry("/v1/usergroups", #"{"operation": "list_usergroup", "options": {"page": 2}}"#) == notFound, "past the last page")
+        stub.endListsWithAnEmptyList(for: "/v1/usergroups")
+        #expect(try await entry("/v1/usergroups", #"{"operation": "list_usergroup", "options": {"page": 2}}"#)?["usergroups"] == .array([]))
+
+        // Users: the row's keys; past the end an empty list (assumed).
+        stub.add(users: [["iduser": .string("U-1")]])
+        #expect(try await entry("/v1/users", #"{"operation": "list_users", "options": {"page": 1}}"#)
+                == JSONValue.parse(#"{"users": [{"iduser": "U-1"}], "rows": 1, "page": 1, "page_size": 50}"#))
+        #expect(try await entry("/v1/users", #"{"operation": "list_users", "options": {"page": 2}}"#)?["users"] == .array([]), "past the end")
+
+        // Device groups: an object response with the row's keys; any non-empty os (assumed: the row lists none).
+        stub.add(deviceGroups: [["id": .string("7"), "name": .string("Hazel")]], os: "watchos")
+        #expect(try await entry("/v1/devicegroups", #"{"operation": "list_devicegroup", "options": {"os": "watchos", "page": 1}}"#)
+                == JSONValue.parse(#"{"devicegroups": [{"id": "7", "name": "Hazel"}], "rows_count": 1, "page_size": 50, "page": 1}"#))
+        // Past their end an empty list (assumed, as for users), or the status a test sets, with the stub's own text.
+        let past = #"{"operation": "list_devicegroup", "options": {"os": "watchos", "page": 2}}"#
+        #expect(try await entry("/v1/devicegroups", past)?["devicegroups"] == .array([]))
+        stub.endLists(with: "DEVICEGROUPS_NOTFOUND", for: "/v1/devicegroups")
+        #expect(try await entry("/v1/devicegroups", past) == JSONValue.parse(#"{"status": "DEVICEGROUPS_NOTFOUND", "info": "\#(MosyleStub.noneFound)"}"#))
+        // get_info without its id: MISSING_DATA as an object (its row), HTTP 200 (assumed).
+        let info = try await Self.answer(stub, path: "/v1/devicegroups", headers: auth, body: #"{"operation": "get_info", "options": {}}"#)
+        #expect(info.0 == 200 && info.1 == JSONValue.parse(#"{"status": "OK", "response": {"status": "MISSING_DATA", "info": "Missing iddevicegroup"}}"#))
+
+        // The device list past its end: DEVICES_NOTFOUND with the stub's own text.
+        #expect(try await entry("/v1/devices", #"{"operation": "list", "options": {"os": "mac"}}"#)
+                == JSONValue.parse(#"{"status": "DEVICES_NOTFOUND", "info": "\#(MosyleStub.noneFound)"}"#))
+        // Custom attributes on a platform with none: an empty `info` (assumed).
+        #expect(try await entry("/v1/devices", #"{"operation": "list_custom_device_attributes", "os": "tvos"}"#)
+                == JSONValue.parse(#"{"status": "OK", "info": []}"#))
+
+        // `os`: the device list and the custom attributes take only their rows' four values.
+        #expect(MosyleStub.platforms == ["ios", "mac", "tvos", "visionos"])
+        for os in ["macos", "watchos", "MAC"] {
+            await #expect(throws: MosyleStub.StubFailure.self, "devices \(os)") {
+                _ = try await Self.answer(stub, path: "/v1/devices", headers: auth, body: #"{"operation": "list", "options": {"os": "\#(os)"}}"#)
+            }
+            await #expect(throws: MosyleStub.StubFailure.self, "custom attributes \(os)") {
+                _ = try await Self.answer(stub, path: "/v1/devices", headers: auth, body: #"{"operation": "list_custom_device_attributes", "os": "\#(os)"}"#)
+            }
+        }
+        for os in MosyleStub.platforms.sorted() {
+            #expect(try await entry("/v1/devices", #"{"operation": "list", "options": {"os": "\#(os)"}}"#)?["status"] == .string("DEVICES_NOTFOUND"), "the control: \(os)")
+            #expect(try await entry("/v1/devices", #"{"operation": "list_custom_device_attributes", "os": "\#(os)"}"#)?["status"] == .string("OK"), "the control: \(os)")
+        }
+    }
+
+    /// `rows` beside a page: the overall total by default (assumed: no source says which count it is), the page's own
+    /// count after `rowsArePageCounts()`, whatever the page size (`honourPageSize()` composes with it).
+    @Test(arguments: [(false, false), (true, false), (false, true), (true, true)])
+    func rowsIsTheTotalOrThePagesCount(pageCounts: Bool, honoured: Bool) async throws {
+        let stub = MosyleStub()
+        stub.register(.init(accessToken: "access-token", email: "admin@example.com", password: "pw"))
+        stub.add(users: (0..<100).map { ["iduser": .string("U\($0)")] })
+        stub.add(deviceGroups: (0..<100).map { ["id": .string("DG\($0)")] }, os: "mac")
+        if pageCounts { stub.rowsArePageCounts() }
+        if honoured { stub.honourPageSize() }
+        let jwt = try #require(try await Self.login(stub).1)
+        let auth = ["accessToken": "access-token", "Authorization": jwt]
+        var users: [JSONValue?] = [], groups: [JSONValue?] = []
+        for page in 1...4 {
+            let options = #""page": \#(page), "page_size": 40"#
+            users.append(try await Self.answer(stub, path: "/v1/users", headers: auth,
+                                               body: #"{"operation": "list_users", "options": {\#(options)}}"#).1?["response"]?.array?.first?["rows"])
+            groups.append(try await Self.answer(stub, path: "/v1/devicegroups", headers: auth,
+                                                body: #"{"operation": "list_devicegroup", "options": {"os": "mac", \#(options)}}"#).1?["response"]?["rows_count"])
+        }
+        let counts = pageCounts ? (honoured ? ["40", "40", "20", "0"] : ["50", "50", "0", "0"]) : ["100", "100", "100", "100"]
+        #expect(users == counts.map { .number($0) } && groups == counts.map { .number($0) }, "pageCounts \(pageCounts), honoured \(honoured)")
     }
 
     /// A column the stub's Mosyle lacks is refused, whoever asks.

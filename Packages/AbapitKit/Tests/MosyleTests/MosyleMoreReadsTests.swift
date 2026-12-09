@@ -232,7 +232,7 @@ struct MosyleMoreReadsTests {
         let harness = try await Harness()
         harness.stub.add(adminLogs: [Self.entry("2026-11-10", "Signed in")])
         harness.stub.endLists(with: "LOGS_NOTFOUND", for: "/v1/adminlogs")
-        await #expect(throws: MosyleAPIError.status(.unknown("LOGS_NOTFOUND"), info: "Nothing found")) {
+        await #expect(throws: MosyleAPIError.status(.unknown("LOGS_NOTFOUND"), info: MosyleStub.noneFound)) {
             try await harness.client.adminLogs(days: 7, now: try #require(ISODate.parse("2026-11-11T08:00:00Z")?.date))
         }
     }

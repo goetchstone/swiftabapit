@@ -234,7 +234,11 @@ collectors follow Phase 3's store (`docs/domains/logs-stream.md`).
   `lackColumns`, `ignorePaging`, `wrapPages`, `ignoreColumns`, `holdRequests`/`release` (a page still out when the
   stream stops), `holdNext` (one read held while the read that superseded it lands, so the superseded one answers
   last), and the Logs Stream's login (`Account.logsToken`). `sendRowsAsStrings` went: the client never
-  relies on `rows`, and the parity test holds its parse.
+  relies on `rows`, and the parity test holds its parse. `rowsArePageCounts` makes `rows` (and the device groups'
+  `rows_count`) the page's own count, the other reading no source rules out, so that "never relies on `rows`" is a
+  test (`noWalkTrustsRows`: a walk that stopped once a later page held as many rows as `rows` says passed every other
+  test). `endListsWithAnEmptyList` is the switch for an empty list where the user-group list answers its row's
+  `USERGROUP_NOTFOUND` by default.
 - Phase 7a's review (27 of 30 mutants survived): the malformed 200s (H2), the stub's columns being the adapter's
   (H3), the one list end (M1), the login storms (M2), the unreached branches (M3) and the allowlist scan's gaps (M4).
   `MosyleStubTests` now hold the stub's own checks (deleting its `accessToken` or expiry check survived before).
@@ -354,7 +358,8 @@ collectors follow Phase 3's store (`docs/domains/logs-stream.md`).
     - `MosyleStub.deviceColumns` is the stub's guess at Mosyle's list. It adds `activation_bypass_mdm` (plan defect 1;
       the doc lists only `activation_bypass`) and `latitude`/`longitude` (plan §2.2).
   - **Each list's end-of-list status**, past the last row: `DEVICES_NOTFOUND` (abapit's recorded envelope) and
-    `USERGROUP_NOTFOUND` (plan §3.5) have sources; `USERS_NOTFOUND`, `USER_NOTFOUND`, `USERGROUPS_NOTFOUND`,
+    `USERGROUP_NOTFOUND` (the contract's user-group row: the answer when none is found; the stub sends it wherever it has
+    nothing to send, past the last page as well, which is assumed) have sources; `USERS_NOTFOUND`, `USER_NOTFOUND`, `USERGROUPS_NOTFOUND`,
     `DEVICEGROUPS_NOTFOUND` and `DEVICEGROUP_NOTFOUND` are guesses. An empty list also ends a walk; any other
     status is an error. A guess Mosyle doesn't send fails loudly; but a guess Mosyle sends for an error (say
     `USER_NOTFOUND` for a missing user, on a list) would read as the end, silently, so the guesses are as few as
@@ -365,13 +370,36 @@ collectors follow Phase 3's store (`docs/domains/logs-stream.md`).
   - **What a 403 means**: a read logs in again once, as abapit did, and a second refusal is the error. If a live
     403 is always a permission, the extra login per refused read is the cost.
   - A login's 429 and 5xx: mapped from the status alone, as the client reads no login body.
-  - The stub's 401 body (`{"error": …}`) and the login's success body (`{"status": "OK"}`): the client reads the
-    status code and the header only, so another shape loses only detail.
-  - `405 INVALID_METHOD` for a non-POST: plan §3.5 names the status; the body is the stub's choice.
-  - Whether `rows` is the overall total or the page's count: the client doesn't rely on it; the page log line shows it.
+  - **Every stub answer follows its read's contract row, a named source, or is one of these assumptions**, each pinned
+    by `MosyleStubTests.everyAnswerIsTheContractsOrAPinnedAssumption` so it can't drift silently. The login and the HTTP
+    errors have sources but no contract row (the contract holds reads; a section for these needs a schema, the
+    operator's call): the login's body is `{UserID, email}` (the keys Mosyle's Postman collection and its in-console doc
+    show; the stub sends an invented id and the email it was sent); a non-POST's 405 is
+    `{"status": 405, "message": "INVALID_METHOD"}` and the Logs Stream host's 401 is
+    `{"status": "Unauthorized", "response": {"error": …}}`, both recorded without credentials on 2026-10-16 (the 405
+    from a GET on the Logs Stream host, so the business host's is assumed the same); the business host's 401 is
+    `{"error": …}` (plan §3.5). The client never reads the login's body (the JWT comes from the header;
+    `theLoginsEchoedEmailReachesNoErrorOrTheLog` holds that the echoed email reaches no error or log). A read's 4xx or
+    5xx body is read for Mosyle's string `status` and `info` (`MosyleAPIError.said`); the recorded 405 has neither, so
+    it is plain `.invalidMethod`. The stub's own (assumed): HTTP 200
+    for a device list or `get_info` without its required key (the rows give no code), an empty list past the users' and
+    the device groups' end, an empty `info` for a platform with no custom attributes, any non-empty `os` taken for device groups (their row
+    lists no values; the device list and the custom attributes take only the four their rows list, else the test
+    fails), and the types of `page` and `page_size` in the answers (numbers). What the rows do show, the stub sends:
+    a device group list without `os` is HTTP 400 `MISSING_DATA` in an object response (live), `get_info`'s
+    `MISSING_DATA` is an object, the device groups count in `rows_count` beside `page_size` and `page`, and users and
+    user groups send `rows`, `page` and `page_size`. Beside an end status the stub's `info` is its own text
+    (`MosyleStub.noneFound`), never Mosyle's words: nothing matches it.
+  - Whether `rows` is the overall total or the page's count: the client doesn't rely on it (`noWalkTrustsRows` runs
+    the walks both ways); the page log line shows it. The stub sends the total (assumed) unless `rowsArePageCounts`.
+  - **Device groups are asked for `ios`, `mac` and `tvos` only**, as abapit asked: whether `list_devicegroup` takes
+    `visionos` has no source (the contract's device-group row lists no `os` values; the device list's and the custom
+    attributes' rows list the four), so a tenant's visionOS device groups are not read and no screen says so. Ask it
+    live before adding the platform: an answer that isn't a list or the list's own end status fails the whole
+    device-group read.
   - Whether each list honours `page_size` 500: the client asks for it and never relies on the answer.
-  - Device groups answer with an object (`response.devicegroups`), as plan §3.5 says; users and user groups with
-    the usual one-entry list.
+  - Device groups answer with an object (`response.devicegroups`), as plan §3.5 and the contract's row say; users and
+    user groups with the usual one-entry list.
   - The stub refuses a Logs Stream JWT on the business host and the reverse (its choice: two services, two logins).
   - **The editor, on the team-signed build (S1):** adding a Mosyle org stores four Keychain items under one org (Keychain
     Access shows `abapit: <org> mosyle-…`) and Test logs in with them, asking for Touch ID once per session; the vault spike
