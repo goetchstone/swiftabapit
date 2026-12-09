@@ -16,7 +16,7 @@
   the contract against its sources.
 - **Fix:** the contract rewritten from the doc, the Postman collection and the live record, each read; what no source
   settles is listed under a row's `unsettled`. The client reads custom attributes under `info` only, the adapter reads
-  `OS`, and the stub and the demo answer as the doc shows.
+  `OS`, and the stub and the demo answer as the doc shows. (https://github.com/goetchstone/swiftabapit/pull/99)
 - **Prevention:**
   - `theDocsAnswerIsReadWithNothingLeftUnread`: the doc's shape reads with nothing unread, and a guessed list key is
     an error.
