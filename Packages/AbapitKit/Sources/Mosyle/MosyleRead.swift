@@ -141,18 +141,13 @@ public enum MosyleRead {
         return read("/v1/devicegroups", "get_info", options)
     }
 
-    /// The admin audit log from `start` to `end` (`YYYY-MM-DD`, both included): `/adminlogs` takes no operation, only
-    /// `filter_options` (plan §2.2, Mosyle's own doc). Not yet as the contract says: Mosyle's doc gives the dates as
-    /// epoch seconds and a `page` (`Contracts/mosyle/operations.json`, `/v1/adminlogs#`); this still sends `YYYY-MM-DD`
-    /// and no page (docs/domains/mosyle.md, "Assumed, check live").
-    public static func adminLogs(start: String, end: String) -> ReadRequest {
-        precondition([start, end].allSatisfy(isDay), "an admin-log date is YYYY-MM-DD")
-        return read("/v1/adminlogs", nil, top: ["filter_options": .object(["start_date": .string(start), "end_date": .string(end)])])
-    }
-
-    static func isDay(_ text: String) -> Bool {
-        let scalars = Array(text.unicodeScalars)
-        return scalars.count == 10 && scalars.indices.allSatisfy { [4, 7].contains($0) ? scalars[$0] == "-" : ("0"..."9").contains(scalars[$0]) }
+    /// Page `page` of the admin audit log from `start` to `end` (epoch seconds): `/adminlogs` takes no operation, a
+    /// top-level `page` and `filter_options` whose dates are timestamps, each sent as a string as the example in Mosyle's
+    /// own doc sends them (`Contracts/mosyle/operations.json`, `/v1/adminlogs#`).
+    public static func adminLogs(start: Int, end: Int, page: Int) -> ReadRequest {
+        precondition(start >= 0 && start <= end && page >= 1, "an admin-log read is a span of epoch seconds and a page from 1")
+        return read("/v1/adminlogs", nil, top: ["page": .string(String(page)),
+                                                "filter_options": .object(["start_date": .string(String(start)), "end_date": .string(String(end))])])
     }
 
     /// The Logs Stream page `page` of the given log types (separate host and token). Consuming.

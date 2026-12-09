@@ -246,7 +246,9 @@
    ],
    "unsettled": [
     "what the log answers past its last page, and with no entries",
-    "what rows counts"
+    "what rows counts",
+    "whether the filter's days are UTC's (this app asks from 00:00:00 UTC)",
+    "whether page is also taken as a number"
    ]
   },
   {

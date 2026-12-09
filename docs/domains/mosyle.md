@@ -155,20 +155,31 @@ collectors follow Phase 3's store (`docs/domains/logs-stream.md`).
     compliance filter, `security_compliance_status` `compliant` or `noncompliant` (the doc's own two values). The answer is
     the doc's and the Postman example's: `response.devicegroup {name, udids[]}`. A group with no `udids` list, a UDID that
     isn't a string or a status of its own is an error; an empty list is an empty group.
-  - `/adminlogs`: no operation, a top-level `filter_options {start_date, end_date}` covering UTC days, the last 1 to 365
-    days. The code sends the dates as `YYYY-MM-DD` and one request with no `page`; the contract (Mosyle's doc) has
-    epoch-second dates and a `page`, so the code does not follow it yet ("Assumed, check live", the admin log). Mosyle's
-    `rows`, when sent, is kept beside the entries so a cut list is said.
+  - `/adminlogs`, as the contract's `/v1/adminlogs` row (Mosyle's doc) has it: no operation, a top-level `page` and
+    `filter_options {start_date, end_date}`, epoch seconds, all three sent as strings; the range runs from 00:00:00 UTC
+    of the first of the last 1 to 365 days to now. Paged to the end: the walk stops at an empty page, at a page Mosyle
+    already sent (a tenant that ignores `page`; an entry carries a day, not a time, so two entries may be equal and only
+    whole pages are compared, never rows), or at the page cap. A stop at the cap, or at a repeat of a full page (50
+    entries, the row's `page_size`), marks the read `truncated` and the banner says so (invariants 7 and 8); a repeat
+    of a shorter page ends the log quietly. An entry's "when" is its `action_date` (a day); `details` (an object) is named as unread, never
+    kept. The largest `rows` Mosyle sent is kept beside the entries, so a cut list is said when `rows` counts the range;
+    a page-count `rows` can't reveal a cut, so only the cap and a full-page repeat say one (what `rows` counts is a live
+    check, below). A status past the last page
+    is an error, not the end: no source shows what the log answers there (`aStatusPastTheLastPageOfTheAdminLogIsAnError`).
   - **Both answers are read loudly** (attributes, admin-log entries). The attributes' list key and field names are
-    Mosyle's own doc's (`Contracts/mosyle/operations.json`); the admin log's are in the doc too, and where the code
-    differs from the contract's `/v1/adminlogs` row the contract is right (failure-log 2026-12-09). The list must be under
+    Mosyle's own doc's (`Contracts/mosyle/operations.json`); the admin log's are too (`logs`; `action`, `username`,
+    `action_date`, `ip`, `details`; failure-log 2026-12-09). The list must be under
     a key the client names, else `.malformed`, never an empty list; each record is cut to the listed fields (`MosyleAdapter.attributeFields`,
     `adminLogFields`), each the first truthy **scalar** of its sources, and the names of the other fields it held (never
     their values), a guessed field that held an object or a list among them, are kept for the screen to say ("Mosyle sent
     fields this version doesn't read…"), so a wrong guess shows on the first live read. A container is never kept: its
     keys were never listed, and the CSV would write it whole (step 3's review, failure-log 2026-11-11).
   - The stub answers the attributes as the doc shows them (a status `OK`, the list under `info`), and refuses an `os` in `options`, a
-    compliance value other than the two, and an admin-log date that isn't `YYYY-MM-DD` (`theStubRefusesStep3sReadsAsMosyleWould`).
+    compliance value other than the two, and an admin-log request that isn't the contract's: a date that isn't a string
+    of epoch seconds (`YYYY-MM-DD` or a number), or a page that isn't a number (`theStubRefusesStep3sReadsAsMosyleWould`).
+    It answers the log 50 a page, `rows` a string, with `page_size` and `page`. What it does past the last page, what its
+    `rows` counts, its UTC days, its taking a page as a number and its answering `page_size` and `page` as numbers are its
+    own choices, assumed (check live), below.
 
 ## Screens (step 3)
 - **Which Mosyle org**: `OrgsModel.mosyleOrg`, the active org when it is a Mosyle org, else the active client's MDM org
@@ -370,20 +381,22 @@ collectors follow Phase 3's store (`docs/domains/logs-stream.md`).
     each row's `unsettled`; every `unsettled` line there is on this list). Mosyle's own doc settles the custom
     attributes' list key (`info`), their field names and `visionos` as a platform there, and `get_info`'s two filter
     values: the first live read confirms them. Open: what a platform with no custom attributes answers; the admin log
-    (the contract's `/v1/adminlogs` row is the doc's: epoch-second dates, a `page`, the list under `logs`; where the
-    code differs, the contract is right), and what it answers with no entries (an empty list reads as none; any
-    status is an error); whether `get_info` pages a large group, and what it answers for a group it doesn't have (the
+    (below); whether `get_info` pages a large group, and what it answers for a group it doesn't have (the
     stub's `DEVICEGROUP_NOTFOUND`). The screens name any field Mosyle sends that isn't read, which answers most
     of these on the first live read. Two a stub can't settle (step 3's review): if Mosyle ignores a compliance value,
     "Compliant" lists every member with nothing said; and one platform answering a status of its own for no attributes
-    fails the whole tab. Whether the admin log pages is no longer open: the contract says it does (below).
-  - **The admin log: where the code differs from the contract** (known; a follow-up PR fixes the code and the stub):
-    - the dates are sent as `YYYY-MM-DD`, where Mosyle's doc gives epoch seconds;
-    - no `page` is sent and no later page is asked for, so at most one page is read; whether that cut is shown depends
-      on what `rows` counts, still unsettled (if it is the page's count, the first page reads as the whole log);
-    - `MosyleAdapter.adminLogFields` has no `action_date`, so an entry shaped as the doc shows it has a blank "when",
-      and `action_date` and `details` are named as unread;
-    - `MosyleStub` refuses any admin-log date that isn't `YYYY-MM-DD`, enforcing the opposite of the contract.
+    fails the whole tab.
+  - **The admin log** (the code and the stub follow the contract's `/v1/adminlogs` row; these are its `unsettled` and the
+    stub's assumptions, each assumed, check live):
+    - what the log answers past its last page, and for a range with no entries: an empty `logs` reads as the end (and
+      as no entries); any status there fails the tab with Mosyle's words, until the live read names it;
+    - what `rows` counts: every entry in the range (what the stub sends, and what makes "Mosyle counts N; it sent M"
+      true), or the page's count;
+    - whether the filter's days are UTC's: the client asks from 00:00:00 UTC, and the stub compares each entry's
+      `action_date` with the UTC days of the two timestamps; a tenant on another time zone may cut a day at either end;
+    - whether Mosyle takes `page` as a number too (the stub does; the client sends a string, as the doc's example does);
+    - the types of `page_size` and `page` in the answer (the stub sends numbers; the contract gives no types, and the
+      client doesn't read them).
 - A tenant that ignores `page` would return the first page forever, and one that wraps past its end would serve its
   pages again: either way the walk stops at the first page that adds nothing new.
 

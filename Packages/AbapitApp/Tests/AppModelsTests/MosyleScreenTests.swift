@@ -220,7 +220,7 @@ struct MosyleScreenTests {
     @Test func attributesAndTheAdminLogSayWhatTheyDidntRead() async throws {
         let world = try await World.make(mosyle: true)
         world.mosyleStub.add(customAttributes: [["name": .string("Cost centre"), "value": .string("Ops"), "secret_note": .string("CANARY")]], os: "ios")
-        world.mosyleStub.add(adminLogs: [["date": .string(Self.day(Date())), "user": .string("ada@example.com"), "action": .string("Signed in"),
+        world.mosyleStub.add(adminLogs: [["action_date": .string(String(Self.day(Date()).prefix(10))), "username": .string("ada@example.com"), "action": .string("Signed in"),
                                           "session": .string("CANARY")]])
         world.mosyle.load()
         world.mosyle.tab = .attributes
@@ -237,8 +237,8 @@ struct MosyleScreenTests {
         world.mosyle.adminDays = 7
         #expect(world.mosyle.adminLog.state.isLoading)
         await eventually("admin log again") { world.mosyle.readsFinished > asked && Self.loaded(world.mosyle.adminLog.state) }
-        let start = world.mosyleStub.bodies.last?["filter_options"]?["start_date"]?.string
-        #expect(start == Self.day(Date().addingTimeInterval(-6 * 86_400)).prefix(10).description)
+        let start = try #require(world.mosyleStub.bodies.last?["filter_options"]?["start_date"]?.string.flatMap(Int.init))
+        #expect(start % 86_400 == 0 && Self.day(Date(timeIntervalSince1970: Double(start))) == Self.day(Date().addingTimeInterval(-6 * 86_400)).prefix(10) + " 00:00:00")
     }
 
     /// An answer this app can't read fails its own tab, in Mosyle's words, and the others read.
@@ -250,7 +250,7 @@ struct MosyleScreenTests {
         world.mosyle.tab = .adminLog
         await eventually("both") { Self.loaded(world.mosyle.devices.state) && !world.mosyle.adminLog.state.isLoading }
         #expect(world.mosyle.adminLog.state == .failed(
-            "Mosyle's answer couldn't be read as a list: it has no logs or adminlogs or admin_logs list and no end-of-list status. Nothing was read from it."))
+            "Mosyle's answer couldn't be read as a list: it has no logs list and no end-of-list status. Nothing was read from it."))
         #expect(world.mosyle.devices.rows.count == 1)
     }
 

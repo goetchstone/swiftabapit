@@ -1007,7 +1007,8 @@ reads, and what they reveal, come before writes.
    tag, the audit mask walks every payload and both names, and §3.4.4's write probes include the webhooks.
 3. **Mosyle's screens and Apple-against-Mosyle reconciliation** (Phase 7). Its collectors and `LogsStore` follow Phase 3's store.
    **Status:** merged (built 2026-11-11): the three reads 7a lacked, each request from its source
-   (custom attributes and the admin log's answers have none, so they are read loudly and named fields not read are said);
+   (custom attributes and the admin log now follow their contract rows, from Mosyle's doc: PRs #99 and #100; both are
+   still read loudly and named fields not read are said);
    `Contracts/mosyle/operations.json`; abapit's reconciliation, OS breakdown, stale devices and device timeline, held to the
    reports golden with hand-written edges; the Mosyle screen (eight lists), the Reconciliation screen, Device 360's Mosyle
    half and the demo's paired Mosyle org (PR #16, merged 2026-11-12). Then, on `mosyle-org-editor`, the Mosyle org editor

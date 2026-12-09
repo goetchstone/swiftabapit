@@ -98,10 +98,10 @@ public enum MosyleAdapter {
         return Resource(type: "mosyleUsers", id: firstTruthy(raw, "iduser", "id", "identifier"), attributes: attributes)
     }
 
-    /// One field this app reads from a record no source shows (a custom device attribute, an admin-log entry): the name it
-    /// is shown under and the raw names it may come under, the first truthy one taken. Each raw name is a guess, listed in
-    /// docs/domains/mosyle.md to check live; every other field is dropped at the door (invariant 11) and only its name is
-    /// kept, so a screen can say what it didn't show.
+    /// One field this app reads by name from a record (a custom device attribute, an admin-log entry): the name it is shown
+    /// under and the raw names it may come under, the first truthy one taken. A raw name that isn't in
+    /// `Contracts/mosyle/operations.json` is a guess, listed in docs/domains/mosyle.md to check live; every other field is
+    /// dropped at the door (invariant 11) and only its name is kept, so a screen can say what it didn't show.
     public typealias Guessed = (name: String, sources: [String])
 
     /// A custom device attribute's fields. The capitalised names are the ones Mosyle's own doc shows (`Name`, `UniqueID`,
@@ -114,9 +114,10 @@ public enum MosyleAdapter {
         ("deleted", ["IsDeleted", "is_deleted"]), ("os", ["OS"]),
     ]
 
-    /// An admin-log entry's fields: who did what, and when.
+    /// An admin-log entry's fields: who did what, and when. Mosyle's doc shows `action`, `username`, `action_date` (a day,
+    /// `YYYY-MM-DD`), `ip` and `details` (an object, never kept: named as unread); the other names are guesses.
     public static let adminLogFields: [Guessed] = [
-        ("when", ["date", "timestamp", "Timestamp", "created_at", "date_created"]),
+        ("when", ["action_date", "date", "timestamp", "Timestamp", "created_at", "date_created"]),
         ("admin", ["user", "username", "UserName", "user_name", "email", "useremail", "E-mail", "admin"]),
         ("action", ["action", "Action", "event", "description", "activity"]),
         ("ip", ["ip", "ip_address", "IP"]),
