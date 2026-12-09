@@ -10,7 +10,7 @@ import Vault
 import Wire
 
 /// Mosyle Business through the strict `MosyleStub` (plan §3.5): the login, the envelope inside HTTP 200, paging at
-/// Mosyle's 50 whatever is asked (defect 2), the allowlisted columns (defect 1), and every failure the client handles.
+/// a page of 50 rows, the harder case (defect 2), the allowlisted columns (defect 1), and every failure the client handles.
 @Suite("Mosyle client")
 struct MosyleClientTests {
     static let org = "acme-mosyle"
@@ -64,6 +64,19 @@ struct MosyleClientTests {
         for _ in 0..<3 { try await harness.client.ping() }
         #expect(harness.stub.logins == 1, "the 1981 Expires header is ignored; the JWT's exp sets its life")
         #expect(harness.stub.requests.first == "POST businessapi.mosyle.com/v1/login")
+    }
+
+    /// Defect 2: every device is read whether the tenant pages at 50 or at the 500 asked.
+    @Test(arguments: [false, true]) func everyDeviceIsReadWhetherOrNotPageSizeIsHonoured(honoured: Bool) async throws {
+        let harness = try await Harness()
+        harness.stub.add(devices: Self.devices(120, os: "mac"), os: "mac")
+        if honoured { harness.stub.honourPageSize() }
+        let pages = try await harness.devices()
+        #expect(pages.flatMap(\.items).count == 120)
+        #expect(pages.allSatisfy { !$0.truncated })
+        let options = harness.stub.bodies.compactMap { $0["options"]?.object }.filter { $0["os"]?.string == "mac" }
+        #expect(options.allSatisfy { $0["page_size"]?.int == MosyleRead.pageSize })
+        #expect(options.compactMap { $0["page"]?.int } == (honoured ? [1, 2] : [1, 2, 3, 4]))
     }
 
     @Test func devicesPageAtFiftyOnEveryPlatform() async throws {

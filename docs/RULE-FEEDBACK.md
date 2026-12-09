@@ -27,6 +27,18 @@ its entries on parity copying the reference's defects, the reviewer's checkout c
 stacked PRs closing, invisible characters from an editing tool and the wrong GitHub account all apply
 here and are already wired into the skills.
 
+## 2026-12-09 — A claim said "recorded" and no recording existed
+- **What happened:** the Mosyle runbook, the stub and the plan said Mosyle sends 50 rows whatever `page_size` asks, and
+  that abapit "recorded" it. No recording exists: `Tests/Fixtures/recorded/`, which CLAUDE.md names twice, is absent, and
+  Mosyle's doc and one live probe point the other way. The words were reworded to what is known and the stub gained an
+  opt-in `honourPageSize()`.
+- **Invariant in force:** #5, "a branch no stub can reach is untested"; the stub-fidelity rule that a stub follows recorded
+  responses.
+- **Why it didn't hold:** weak wording. "Recorded" names no file, so a guess read as a fact.
+- **Would a rule have caught it?** only if enforced differently: a sentence that says "recorded" cites the file.
+- **Enforcement home if changed:** skill (a pre-commit item); the CLAUDE.md mentions of the missing directory go through
+  improve-rules, not this PR.
+
 ## 2026-12-03 — "Not killed, by design" stood on a reason nobody ran
 - **What happened:** PR #16 kept four surviving mutants (the checks that stop a superseded Mosyle read from writing) as
   "not killed, by design", because "a cancelled request the stub releases throws first, so a stub can't reach the window".

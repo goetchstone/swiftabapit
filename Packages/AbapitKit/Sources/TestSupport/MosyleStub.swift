@@ -18,8 +18,9 @@ import Wire
 ///   host logs in the same way with its own token, and each host takes only its own JWTs.
 /// - Every other request needs both `accessToken` and `Authorization: Bearer <jwt>` of a live login on its host, else
 ///   401 `{"error": …}`. A Logs Stream read that has both is unhandled: the read itself arrives with LogsDrain (7b).
-/// - Lists page at **50 rows whatever `page_size` asks** (abapit recorded `"page_size":50`; it asked for 500 and
-///   stopped after the first short page: defect 2). Devices need `os` (else `MISSING_DATA`), refuse a column not in
+/// - Lists page at **50 rows whatever `page_size` asks**, the harder case: whether Mosyle honours a `page_size` of 500
+///   is not settled (no response was recorded either way), and the client never stops on a short page (defect 2).
+///   `honourPageSize()` makes the stub page at the size asked. Devices need `os` (else `MISSING_DATA`), refuse a column not in
 ///   `deviceColumns` or told to `lackColumns` (HTTP 400, `UNKNOWN_COLUMNS`: see `devices`), answer `DEVICES_NOTFOUND`
 ///   past the end, and return only `specific_columns` when given. Device groups answer with an object, not a list.
 /// - The top-level `"status": "OK"` is sent on errors too, as Mosyle does.
@@ -43,7 +44,7 @@ public final class MosyleStub: Transport, Sendable {
         case unhandled(String)
     }
 
-    /// Mosyle's page size, whatever the request asks.
+    /// The page size the stub answers with unless `honourPageSize()` is on; whether Mosyle honours `page_size` is open.
     public static let serverPageSize = 50
     /// The device columns this Mosyle has, written out here and not taken from the adapter, so that a column the
     /// client asks for and Mosyle lacks is refused rather than agreed with (Phase 7a review H3: the stub's columns
@@ -111,6 +112,7 @@ public final class MosyleStub: Transport, Sendable {
         var expireOnce = false
         var transportFailures = 0
         var ignoresPage = false
+        var honoursPageSize = false
         var wrapsPages = false
         var ignoresColumns = false
         var hold: (path: String, fromPage: Int, skipping: Int)?
@@ -184,6 +186,8 @@ public final class MosyleStub: Transport, Sendable {
     }
     /// A tenant that answers every page with the first page's rows.
     public func ignorePaging() { state.withLock { $0.ignoresPage = true } }
+    /// A tenant that honours `page_size` on the lists that take it: pages are the size asked, not 50 (default off).
+    public func honourPageSize() { state.withLock { $0.honoursPageSize = true } }
     /// A tenant that serves its pages again past its end: with 60 rows, page 3 is page 1 (Phase 7a review L2).
     public func wrapPages() { state.withLock { $0.wrapsPages = true } }
     /// A tenant that sends every column, `specific_columns` or not.
@@ -496,7 +500,7 @@ public final class MosyleStub: Transport, Sendable {
             return kept
         }
         return (200, [:], Self.entry(["devices": .array(shown.map(JSONValue.object)), "rows": .number(String(total)),
-                                      "page": options["page"] ?? .number("1"), "page_size": .number(String(Self.serverPageSize))]))
+                                      "page": options["page"] ?? .number("1"), "page_size": .number(String(pageSize(options)))]))
     }
 
     private func list(_ all: [JSONObject], key: String, path: String, _ options: JSONObject) -> (Int, [String: String], Data) {
@@ -507,15 +511,21 @@ public final class MosyleStub: Transport, Sendable {
         return (200, [:], Self.entry([key: .array(rows.map(JSONValue.object)), "rows": .number(String(total))]))
     }
 
-    /// The page `options` asks for, at Mosyle's page size; the first page again for a tenant that ignores paging.
+    /// The rows a page holds: the size asked once `honourPageSize()` is on, else 50.
+    private func pageSize(_ options: JSONObject) -> Int {
+        state.withLock { $0.honoursPageSize } ? max(options["page_size"]?.int ?? Self.serverPageSize, 1) : Self.serverPageSize
+    }
+
+    /// The page `options` asks for, at the stub's page size; the first page again for a tenant that ignores paging.
     private func page(_ all: [JSONObject], _ options: JSONObject) -> ([JSONObject], Int) {
+        let size = pageSize(options)
         let asked = max(options["page"]?.int ?? 1, 1)
         let (ignores, wraps) = state.withLock { ($0.ignoresPage, $0.wrapsPages) }
         var number = ignores ? 1 : asked
-        if wraps, !all.isEmpty { number = (number - 1) % ((all.count + Self.serverPageSize - 1) / Self.serverPageSize) + 1 }
-        let start = (number - 1) * Self.serverPageSize
+        if wraps, !all.isEmpty { number = (number - 1) % ((all.count + size - 1) / size) + 1 }
+        let start = (number - 1) * size
         guard start < all.count else { return ([], all.count) }
-        return (Array(all[start..<min(start + Self.serverPageSize, all.count)]), all.count)
+        return (Array(all[start..<min(start + size, all.count)]), all.count)
     }
 
     static func missing(_ field: String) -> JSONObject {

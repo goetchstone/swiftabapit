@@ -543,7 +543,7 @@ Source-scan tests (§6.4) back this up for what the compiler can't see.
   - HTTP errors: 401 `{"error":…}`, 405 `INVALID_METHOD`; the Logs host uses a different 401 shape.
 - **Devices**:
   - iterate `os ∈ {ios, mac, tvos, visionos}`;
-  - `page_size` 500 (Mosyle sends 50), paging as defect 2's row says, never until a `rows` total;
+  - `page_size` 500 (whether Mosyle honours it is unsettled: docs/domains/mosyle.md), paging as defect 2's row says, never until a `rows` total;
   - **`specific_columns` = the adapter's allowlist** (defect 1); on `UNKNOWN_COLUMNS`, asked again without the
     columns Mosyle names, else without `specific_columns`, loudly (the adapter still drops the bypass codes);
   - dedupe by serial, else UDID.
@@ -855,7 +855,7 @@ documented behaviour, never from convention (SwiftGamGui failure-log 10-12).
   - login returns the JWT in the **response header** plus a 1981 `Expires`;
   - a missing `os` gets `MISSING_DATA` in HTTP 200;
   - past the last page the device list gets `DEVICES_NOTFOUND` (other lists: empty, or the status a switch sets);
-  - pages are capped at 50 for every list;
+  - pages are 50 rows for every list whatever is asked, with a switch for a tenant that honours `page_size`;
   - its own device-column list, so a column Mosyle lacks gets `UNKNOWN_COLUMNS` (never derived from the adapter);
   - a switch for each failure the client handles (invariant 5), the login's included;
   - devicegroups and logsstream return an object;
