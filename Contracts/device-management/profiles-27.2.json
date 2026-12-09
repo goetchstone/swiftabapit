@@ -1,12 +1,12 @@
 {
  "source": "https://github.com/apple/device-management",
- "commit": "09f249a06e7e3289930bf6d05f38fb562f748ebf",
- "release": "Release-v27.0",
+ "commit": "9e7fdbe23990b2551c4b29b39bc8b0de956805eb",
+ "release": "Release-v27.2",
  "pyyaml": "6.0.3",
- "sha256": "75c3526d2941401c83ada42531100e01eb30dba1d38c1a00029de9943f5e272d",
+ "sha256": "b670b90e28cccee8b6d7823ae053f9b8d8090a7f5a24db973c1ab635bee8e647",
  "counts": {
   "files": 127,
-  "keys": 2321,
+  "keys": 2324,
   "describedAsSecret": 45
  },
  "license": "Copyright \u00a9 2022-2026 Apple Inc.\n\nPermission is hereby granted, free of charge, to any person obtaining a\ncopy of this software and associated documentation files (the\n\"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be included\nin all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS\nOR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\nIN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,\nTORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE\nSOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n",
@@ -11627,7 +11627,7 @@
   },
   {
    "file": "mdm/profiles/com.apple.extensiblesso.yaml",
-   "sha256": "5f11b3f2634ec331a17c569141340c7a5f9dc5abeae637aaa063c3f8d811b3fd",
+   "sha256": "d46b718b577b8156df33460748093c1e93439002d03b43395f0ddc8dcce1108d",
    "payloadtype": "com.apple.extensiblesso",
    "supportedOS": {
     "iOS": "13.0",
@@ -12051,6 +12051,15 @@
     {
      "path": [
       "PlatformSSO",
+      "AlwaysUseLoginUI"
+     ],
+     "type": "<boolean>",
+     "valuetype": null,
+     "presence": "optional"
+    },
+    {
+     "path": [
+      "PlatformSSO",
       "OfflineGracePeriod"
      ],
      "type": "<integer>",
@@ -12146,6 +12155,25 @@
       "AllowWebLoginPasswordSync"
      ],
      "type": "<boolean>",
+     "valuetype": null,
+     "presence": "optional"
+    },
+    {
+     "path": [
+      "PlatformSSO",
+      "AdditionalHTTPHeaders"
+     ],
+     "type": "<dictionary>",
+     "valuetype": null,
+     "presence": "optional"
+    },
+    {
+     "path": [
+      "PlatformSSO",
+      "AdditionalHTTPHeaders",
+      "ANY"
+     ],
+     "type": "<string>",
      "valuetype": null,
      "presence": "optional"
     }

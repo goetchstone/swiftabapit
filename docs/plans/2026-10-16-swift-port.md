@@ -219,7 +219,7 @@ Postman collection, live behaviour.
 | **Release devices** (Business 2.4 only) | `RELEASE_DEVICES`: removes devices from the org, unenrolls them from built-in management, drops them from blueprints. **Irreversible** | Retirement and resale | 6 (D3) |
 | Activity status detail | status `COMPLETED`, `IN_PROGRESS`, `STOPPED`, `FAILED`; 10 `subStatus` values; `downloadUrl` (present only when COMPLETED); activities kept 30 days | Accurate tracking UI | 4 |
 | Read-only built-in configuration types | 22 types besides `CUSTOM_SETTING` (WIFI, FILE_VAULT, SOFTWARE_UPDATE, …) | Show them as typed but read-only; only `CUSTOM_SETTING` is writable | 2 |
-| Profile validation for `CUSTOM_SETTING` | apple/device-management `mdm/profiles/*.yaml` at `release` commit `09f249a0` ("Release-v27.0") | Catch bad payload keys and platform mismatches before upload. Apple's own Create-a-Configuration example sends `com.apple.airplay.security` with `PLATFORM_IOS`, which the schema marks tvOS-only | 5 |
+| Profile validation for `CUSTOM_SETTING` | apple/device-management `mdm/profiles/*.yaml` at `release` commit `9e7fdbe2` ("Release-v27.2") | Catch bad payload keys and platform mismatches before upload. Apple's own Create-a-Configuration example sends `com.apple.airplay.security` with `PLATFORM_IOS`, which the schema marks tvOS-only | 5 |
 
 ### 2.2 Mosyle Business features abapit does not use
 
@@ -341,7 +341,7 @@ SwiftAbapit/                          (D1)
     Sources/AppModels/                @MainActor screen models (orgs, devices, inspector)
     Tests/AppModelsTests/             invariant 8's screen-model tests
   Contracts/apple/                    business-2.8.json, school-1.8.json, guides.json (generated, committed; §3.10)
-  Contracts/device-management/        profiles-27.0.json (generated from apple/device-management; masking test now, validation Phase 5)
+  Contracts/device-management/        profiles-27.2.json (generated from apple/device-management; masking test now, validation Phase 5)
   Tests/Fixtures/                     parity/ (golden from frozen abapit), docc/ (Apple examples),
                                       recorded/ (scrubbed live), demo/
   Config/  Signing/  Fuzz/  scripts/  .github/  .claude/
@@ -691,7 +691,7 @@ Apple publishes no OpenAPI spec, but its DocC pages are machine-readable JSON
   - The "lock_device posted to /variables" Postman bug is noted as untrusted.
 - **apple/device-management** (vendored early, 2026-11-03, for `ProfileText`'s masking test; Phase 5 adds the validation):
   - `scripts/device_management_schemas.py` converts `mdm/profiles/*.yaml` at the pinned commit
-    `09f249a0` into `Contracts/device-management/profiles-27.0.json`;
+    `9e7fdbe2` into `Contracts/device-management/profiles-27.2.json`;
   - PyYAML runs only in a dev venv;
   - the output is committed;
   - the commit pin and SHA-256 are recorded in the file header.
@@ -1725,7 +1725,7 @@ Releases as of 2026-10-16. Verdicts apply to this app (L5).
 | swift-log, swift-configuration, swift-system, swift-service-lifecycle, swift-nio, async-http-client | Avoid (os.Logger, URLSession, system frameworks) |
 | swift-subprocess 1.0.2 | Avoid (no subprocesses) |
 | swift-testing, swift-format | Use the **toolchain** copies; check in a `.swift-format` |
-| apple/device-management `release` @ `09f249a0` (Release-v27.0) | **Use as vendored data** (Phase 5) |
+| apple/device-management `release` @ `9e7fdbe2` (Release-v27.2) | **Use as vendored data** (Phase 5) |
 | apple/apple-ads-platform-api-swift v1.109.0 | **Read as a reference** for Apple's own ES256 / client-credentials / single-flight token code; don't depend on it |
 | apple/foundation-models-utilities 1.1.0-beta1 | Revisit after it leaves beta |
 

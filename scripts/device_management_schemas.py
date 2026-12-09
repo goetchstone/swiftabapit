@@ -38,11 +38,11 @@ from pathlib import Path
 import yaml
 
 REPO = "apple/device-management"
-COMMIT = "09f249a06e7e3289930bf6d05f38fb562f748ebf"   # the release branch's "Release-v27.0" (plan Appendix E)
-RELEASE = "Release-v27.0"
-VERSION = "27.0"
+COMMIT = "9e7fdbe23990b2551c4b29b39bc8b0de956805eb"   # the release branch's "Release-v27.2" (plan Appendix E)
+RELEASE = "Release-v27.2"
+VERSION = "27.2"
 HOSTS = {"api.github.com", "raw.githubusercontent.com"}
-MAX_FILES = 400           # 127 profile schemas at 27.0
+MAX_FILES = 400           # 127 profile schemas at 27.2
 MAX_BYTES = 2 * 1024 * 1024
 DELAY = 0.05
 PLATFORMS = ["iOS", "macOS", "tvOS", "visionOS", "watchOS"]

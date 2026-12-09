@@ -353,18 +353,18 @@ org editor's save).
     (`X-Authorization`, `Ocp-Apim-Subscription-Key`). A string under such a key is any other string (EAS `HeaderMagic`),
     and no header name is a stem, because the privacy payload's `Authorization` is Allow or Deny for 24 services
     (`everyValueOfHTTPHeadersIsMasked`).
-  - Held to Apple's own schemas (`ProfileSchemaContractTests`, over `Contracts/device-management/profiles-27.0.json`:
-    127 payload files, 2,321 keys). Each payload is written as a profile carries it, every key in its real nesting
+  - Held to Apple's own schemas (`ProfileSchemaContractTests`, over `Contracts/device-management/profiles-27.2.json`:
+    127 payload files, 2,324 keys). Each payload is written as a profile carries it, every key in its real nesting
     (a list holds one item, the schema's item name no key) with a unique value of its own type, and what the detail
-    shows is searched for each: 1,199 values (every string, untyped, integer, real and data key, and the 4 keys that
-    repeat an ancestor, given a sample); a flag or a date carries none. What is masked is exactly the test's 44
+    shows is searched for each: 1,200 values (every string, untyped, integer, real and data key, and the 4 keys that
+    repeat an ancestor, given a sample); a flag or a date carries none. What is masked is exactly the test's 45
     `secrets`, its 17 `overMasked` and the 26 data keys, so masking more fails as masking less does (review M-1: each key
     had been read alone at the top level, so AirPlay's `Passwords` list, masked whole, hid two device names unseen;
     `eachBuiltProfileHoldsEveryKeyAtItsPath` checks the builder). Which keys are secrets follows Apple's descriptions
     (review M-2): the script marks `describedAsSecret` on the 45 keys whose description is a secret's ("the password
     for", "the user's password", a secret, pre-shared, "the token", a challenge, anti-replay, a passphrase, a private
     key; never on a flag), and each is on `secrets` or on the 3-key `notSecret` with the reason, so a described secret
-    can't move to `overMasked`; the two secrets no description names (`IKEv2.SharedSecret`, a header's value) are marked
+    can't move to `overMasked`; the three secrets no description names (`IKEv2.SharedSecret`, a header's value in a relay and in Platform SSO) are marked
     in the test. The data secrets (an APN password, IPSec's shared secret, IKEv2's `PPK`) are also written as strings.
     The contract's counts and SHA-256 are recomputed from its payloads (review L-3).
   - What no schema key exercises: there, `password`, `secret`, `token`, `passcode`, `credential`, `challenge`,

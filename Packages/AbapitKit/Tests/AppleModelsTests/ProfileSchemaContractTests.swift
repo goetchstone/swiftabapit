@@ -4,8 +4,8 @@ import Foundation
 import Testing
 import TestSupport
 
-/// `ProfileText`'s masking held to Apple's own profile schemas: apple/device-management at Release-v27.0, vendored into
-/// Contracts/device-management/profiles-27.0.json by scripts/device_management_schemas.py.
+/// `ProfileText`'s masking held to Apple's own profile schemas: apple/device-management at Release-v27.2, vendored into
+/// Contracts/device-management/profiles-27.2.json by scripts/device_management_schemas.py.
 ///
 /// Each payload is written as a profile carries it, every key in its real nesting with a value of its own type, and each
 /// value's needle is looked for in what the detail shows. What is masked is exactly `secrets`, `overMasked` and every data
@@ -21,7 +21,7 @@ struct ProfileSchemaContractTests {
     }
 
     static func contract() throws -> [String: Any] {
-        let url = Fixtures.contracts.appending(path: "device-management/profiles-27.0.json")
+        let url = Fixtures.contracts.appending(path: "device-management/profiles-27.2.json")
         return try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
     }
 
@@ -39,7 +39,7 @@ struct ProfileSchemaContractTests {
     static func keys() throws -> [Key] { try payloads().flatMap(keys(of:)) }
 
     /// The secrets, as `<payload type> <key path>`, the schema's item names included: every key whose description Apple
-    /// wrote as a secret's (`describedAsSecret`) and isn't on `notSecret`, and two its description doesn't name, each
+    /// wrote as a secret's (`describedAsSecret`) and isn't on `notSecret`, and three its description doesn't name, each
     /// marked. A data secret is masked as data and also by its key, written as a string (`aDataSecretAsAStringIsMasked`).
     static let secrets: Set<String> = [
         "com.apple.AIM.account AIMPassword",
@@ -56,6 +56,8 @@ struct ProfileSchemaContractTests {
         "com.apple.eas.account CertificatePassword",
         "com.apple.eas.account Password",
         "com.apple.ews.account Password",
+        // Not described as one: a header's value, sent to the identity provider, which can be a bearer token (27.2).
+        "com.apple.extensiblesso PlatformSSO.AdditionalHTTPHeaders.ANY",
         "com.apple.extensiblesso RegistrationToken",
         "com.apple.jabber.account JabberPassword",
         "com.apple.ldap.account LDAPAccountPassword",
@@ -195,13 +197,13 @@ struct ProfileSchemaContractTests {
     @Test func theContractIsThePinnedRelease() throws {
         let contract = try Self.contract()
         let payloads = try Self.payloads()
-        #expect(contract["commit"] as? String == "09f249a06e7e3289930bf6d05f38fb562f748ebf")
-        #expect(contract["release"] as? String == "Release-v27.0")
+        #expect(contract["commit"] as? String == "9e7fdbe23990b2551c4b29b39bc8b0de956805eb")
+        #expect(contract["release"] as? String == "Release-v27.2")
         let counts = try #require(contract["counts"] as? [String: Int])
         let keys = payloads.map(Self.keys(of:))
         #expect(counts == ["files": payloads.count, "keys": keys.map(\.count).reduce(0, +),
                            "describedAsSecret": keys.joined().filter(\.described).count])
-        #expect(counts == ["files": 127, "keys": 2321, "describedAsSecret": 45])
+        #expect(counts == ["files": 127, "keys": 2324, "describedAsSecret": 45])
         let files = payloads.compactMap { $0["sha256"] as? String }
         #expect(files.count == payloads.count && Set(files).count == files.count)
         let whole = SHA256.hash(data: Data(files.sorted().map { $0 + "\n" }.joined().utf8)).map { String(format: "%02x", $0) }.joined()
@@ -261,7 +263,7 @@ struct ProfileSchemaContractTests {
             needles += run.needles
         }
         // Every string, untyped, integer, real and data key, and the 4 that repeat an ancestor.
-        #expect(needles == 1199)
+        #expect(needles == 1200)
         #expect(masked.intersection(shown).sorted() == [], "masked in one payload file, shown in another")
         let data = Set(try Self.keys().filter { $0.type == "<data>" }.map(\.name))
         #expect(data.count == 26)
@@ -274,13 +276,14 @@ struct ProfileSchemaContractTests {
     }
 
     /// Every key Apple describes as a secret is on `secrets` or, read and reasoned, on `notSecret`; a secret Apple doesn't
-    /// describe is one of the two marked on `secrets`. So moving a described secret to `overMasked` fails here.
+    /// describe is one of the three marked on `secrets`. So moving a described secret to `overMasked` fails here.
     @Test func everySecretAppleDescribesIsListed() throws {
         let described = Set(try Self.keys().filter(\.described).map(\.name)), notSecret = Set(Self.notSecret.keys)
         #expect(described.subtracting(Self.secrets).subtracting(notSecret).sorted() == [],
                 "Apple's description says a secret: put it on `secrets`, or on `notSecret` with the reason")
         #expect(notSecret.subtracting(described).sorted() == [], "on notSecret, but Apple's description no longer says a secret")
-        #expect(Self.secrets.subtracting(described).sorted() == ["com.apple.relay.managed Relays.Relay.AdditionalHTTPHeaderFields.ANY",
+        #expect(Self.secrets.subtracting(described).sorted() == ["com.apple.extensiblesso PlatformSSO.AdditionalHTTPHeaders.ANY",
+                                                                  "com.apple.relay.managed Relays.Relay.AdditionalHTTPHeaderFields.ANY",
                                                                   "com.apple.vpn.managed IKEv2.SharedSecret"])
     }
 
