@@ -11,7 +11,7 @@ history the design inherits; read it too while ours is a stub.
 | Apple reads: devices, services, people, content, audit | [apple-reads.md](apple-reads.md) | stub (phases 1–2) |
 | Apple writes: assignment, blueprints, configurations, services, migration, release | [apple-writes.md](apple-writes.md) | stub (phases 4–6) |
 | Mosyle: session, envelope, devices, people, groups, lost mode | [mosyle.md](mosyle.md) | stub (phases 7–8) |
-| Mosyle Logs Stream: the consuming drain | [logs-stream.md](logs-stream.md) | stub (phase 7) |
+| Mosyle Logs Stream: the consuming drain | [logs-stream.md](logs-stream.md) | not built (phase 7b): what is known, and what is open |
 | History: snapshots, diff, reports, abapit import | [history.md](history.md) | stub (phase 3) |
 | ChangeCore: preview, guard, executor, audit | [change-core.md](change-core.md) | stub (phase 4) |
 | Assist, App Intents, Spotlight | [assist-intents.md](assist-intents.md) | stub (phase 9) |

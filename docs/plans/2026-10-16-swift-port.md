@@ -242,7 +242,7 @@ These rows follow D4. The full matrix is in Appendix C.
 | 1 | **Mosyle `activation_bypass` / `activation_bypass_mdm` (Activation Lock bypass codes) flow into pages and CSV**, because `adapt_device` passes every raw key through and `items_to_csv` exports the union of keys | Field **allowlist** in the Mosyle adapter. Request the list with `specific_columns` that excludes them. A redaction test fails if any `activation_bypass*` key reaches a model, a view, the audit log or a CSV | 7 |
 | 2 | Mosyle users, user groups and device groups stop paging when a page has fewer than 500 rows, but the server may cap pages at 50, so rows after 50 are **silently dropped** (`mosyle.py` `_list_objects`) | Never stop on a short page or on `rows`/`rows_count` (whether it is the overall total or the page's count is unconfirmed; it can be an int or a string). Page until the list's own end-of-list status (`DEVICES_NOTFOUND`, `USERGROUP_NOTFOUND`, …), an empty page, a page that adds nothing new, or the cap (shown) | 7 |
 | 3 | Mosyle errors inside HTTP 200 (`MISSING_DATA`, `DEVICES_NOTFOUND`, `UNKNOWN_COLUMNS`, …) become empty lists, and probe/ping report "ok" (`mosyle.py:350-368, 413-424`) | Classify `response[0].status` (or `response.status`) with typed codes. `COMMAND_SENT` and `COMMAND_SENDED` both mean success | 7 |
-| 4 | Logs Stream drains **page 1 only**, with no retry. Reads consume events (confirmed live), so unread pages may be lost | Drain every page until `TotalLogs` is 0 or `TotalPages` is reached. **Persist each batch before requesting the next.** Retry with backoff | 7 |
+| 4 | Logs Stream drains **page 1 only**, with no retry. A read appears to consume what it returns (seen live once, 2026-06-18: one read returned three events, the next two returned none; Mosyle's doc does not say so), so unread pages may be lost | Drain every page until each requested type's own `TotalLogs` is 0 or its own `TotalPages` is reached (the totals are per type; this end rule is proposed, not decided: Phase 7, "7b: open before it is built"). **Persist each batch before requesting the next.** Retry with backoff, and say when a retried request may have lost a page (proposed, not decided) | 7 |
 | 5 | Logs Stream compliance timestamps (`"01:00 PM - 03/12/2024"`, no timezone) are left unparsed | Dedicated parser, documented as local time | 7 |
 | 6 | `abapit snapshot` and web POST `/changes/snapshot` crash on a Mosyle org (`history.py:127-128`) | Per-provider collectors; a test runs a snapshot on each provider | 3, 7 |
 | 7 | Missing server-side write checks: the blueprint relationship POST, and `/assign`, which ignores the probed capability; `guard()` ignores probed read denials | The Guard checks capability inside the executor. Reads denied by a probe show "your role can't read this" | 1, 4 |
@@ -405,8 +405,8 @@ Source-scan tests (§6.4) back this up for what the compiler can't see.
   - Mosyle reads are POSTs whose `(path, operation)` is on a hand-curated allowlist: `devices/list`,
     `devices/list_custom_device_attributes`, `users/list_users`, `usergroups/list_usergroup`,
     `devicegroups/list_devicegroup`, `devicegroups/get_info`, `/adminlogs`, `/login`.
-  - Logs Stream `/logsstream` is a read that **consumes**: it runs only from the drain task, never
-    automatically on view (§3.5).
+  - Logs Stream `/logsstream` is treated as a read that **consumes** (seen live once, 2026-06-18; Mosyle's doc does
+    not say): it runs only from the drain task, never automatically on view (§3.5).
   - Everything else is a write and needs a ticket.
 - **Rate limiting**:
   - one `RateLimiter` actor per credential, with separate GET and POST budgets;
@@ -550,8 +550,10 @@ Source-scan tests (§6.4) back this up for what the compiler can't see.
 - **Logs Stream**: a single `LogsDrain` task per org, run on demand and on the scheduler.
   - It is bounded: at most N pages per run, with a time budget.
   - Each run: request all enabled `LogType`s, take page *p*, **commit the batch to `LogsStore`
-    (SQLite, deduped on `kind|when|label|device|user`)**, then *p* + 1, until `TotalLogs` = 0 or
-    `TotalPages` is reached.
+    (SQLite, deduped on `kind|when|label|device|user`)**, then *p* + 1, until each requested type's own
+    `TotalLogs` is 0 or its own `TotalPages` is reached: the answer has these totals per type only, never for
+    the whole answer. This end rule, and whether *p* + 1 is right after a consumed page, are proposed, not decided
+    (Phase 7, "7b: open before it is built").
   - Retention is configurable (default 90 days or 50k rows).
   - CSV export.
 
@@ -1023,10 +1025,18 @@ reads, and what they reveal, come before writes.
 5. **Apple's on-device model, read-only** (Phase 9's explaining and filtering, and the report intents: "which devices are
    out of warranty?" maps onto Phase 3's reports; placement: the coordinating session's proposal, from the operator's 2026-11-20
    request). D10 stands: Foundation Models only.
-6. **Writes**: Phases 4, 5, 6 and 8, the rest of Phase 9 (including the Wi-Fi blueprint draft, after Phases 4 and 5;
+6. **The Webhooks screen and the delivery feed, read-only** (the operator, 2026-12-09: a step of its own, after the
+   read-only work above). **Status:** not started. A read-only Webhooks screen, the webhooks and their recent
+   deliveries, from the three reads step 2 built; and the delivery feed ("Webhooks", below). Nothing is built yet. Its
+   limits come from rules already set: no receiver and no port (L2, invariant 4), no write and no way to create a
+   webhook (invariant 1; the writes stay step 7's), no new API operation; a URL only as `WebhookURL.shown` shows it,
+   a delivery's response body and the `secret` withheld; an empty or refused list said in words (invariant 8). How it
+   is built is for its session to propose: for example the webhooks as an `AppleSection` with a probe, which retires
+   `AppleAPIError.webhooksNotInScope` as its comment says. Until a webhook exists the screen has nothing to show.
+7. **Writes**: Phases 4, 5, 6 and 8, the rest of Phase 9 (including the Wi-Fi blueprint draft, after Phases 4 and 5;
    placement: the coordinating session's proposal, from the operator's 2026-11-20 request), and the webhook writes. Phase 4 still stops for the operator's
    answers in the write-path design.
-7. **Phase 10.**
+8. **Phase 10.**
 
 **Needs attention** (new): work that should have been done and hasn't.
 
@@ -1039,10 +1049,11 @@ reads, and what they reveal, come before writes.
 - Notifications are opt-in and run through D5's unattended read-only key. They carry counts, never serials or names.
 - Thresholds are local settings.
 
-**Webhooks** (Business 2.8): L2 stands, so the app doesn't receive them. The reads are built (step 2); the writes are
-Phase 5's.
+**Webhooks** (Business 2.8): L2 stands, so the app doesn't receive them. The reads are built (step 2); the screen and
+the delivery feed are step 6's (the operator, 2026-12-09); the writes are Phase 5's.
 
-- Proposed: poll `GET /v1/webhooks/{id}/deliveries?include=event` as a change feed, and re-read only the devices named.
+- The delivery feed, step 6's (the operator, 2026-12-09); how it works is still proposed: poll
+  `GET /v1/webhooks/{id}/deliveries?include=event` as a change feed, and re-read only the devices named.
 - Live check: how long Apple keeps deliveries, and what it does when a URL keeps failing.
 - The URL is the operator's own and lives only in local settings. Events carry serials, so never a third party's URL.
 - `secret` is write-only at Apple, and the app doesn't keep it. A URL is masked as a package's location is.
@@ -1478,6 +1489,26 @@ Live checks wait for the operator.
 - **Mosyle snapshot collectors** (defect 6).
 - **Mosyle demo fleet.**
 
+**7b: open before it is built** (a review, 2026-11-18). These are proposals for the operator to settle, not
+decisions; nothing here is built.
+
+- **The end rule** (proposed, not decided): the answer is keyed by log type, and each type's block has its own
+  `Page`, `TotalLogs` and `TotalPages` (compliance per platform, zero_trust under `Events`, dns a bare list), with no
+  total for the whole answer. A run ends when every requested type's block reports `TotalLogs` 0 or its `Page` has
+  reached its `TotalPages` (an empty bare list counts as done), or at the page cap or the time budget (invariant 7),
+  and the screen says which.
+- **Paging after a consumed page** (open, no proposal): whether a consumed page shifts the next one is unknown, so the
+  drain assumes neither that *p* + 1 is the next unread page nor that page 1 always is. The live check below settles it.
+- **A lost answer** (proposed, not decided): HTTPCore retries a transport failure, and a consuming read that Mosyle
+  answered but the app never received cannot be asked again. The drain records a transport failure on a request it
+  had sent, and the screen says a page may have been consumed and lost.
+- **One consumer** (open for the operator): two readers of one Logs Stream queue each lose the other's events.
+  abapit (the Python app) may still drain the same queue until it is removed; removing it is the operator's step,
+  recorded here with its date before 7b's first live drain.
+- **Tripwires that arrive with the drain** (proposed, not decided): a source scan that `logsStream(` has exactly one
+  production caller, the drain; a stub Logs read that removes what it returns, with a switch for an answer the app
+  never receives.
+
 **Live checks (operator)**:
 
 1. A login, and a 401 from an IP-restricted token reading as such.
@@ -1621,7 +1652,7 @@ Business = `https://api-business.apple.com/v1/`, School = `https://api-school.ap
 | GET auditEvents (filter[startTimestamp], filter[endTimestamp] required; filter[type], filter[actorId], filter[subjectId], cursor) | ✓ | — | used (type only) | 2 |
 | GET orgDevices filters (Business 2.7, School 1.8): cursor; filter[serialNumber], [status], [productFamily], [purchaseSourceType], [orderNumber]; filter[addedToOrgDateTime] and filter[orderDateTime], each also [GT], [GTE], [LT], [LTE] | ✓ | ✓ | — (newer) | 8.0 step 2 (`DeviceFilter`, cursor paging); used by Needs attention and 3 |
 | GET webhooks; GET webhooks/{id} (2.8) | ✓ | — | — (newer) | 8.0 step 2 |
-| GET webhooks/{id}/deliveries (cursor, filter[createdDateTimeAtBefore], filter[createdDateTimeAtOrAfter], filter[deliveryState], include=event) | ✓ | — | — (newer) | 8.0 step 2; the change feed later |
+| GET webhooks/{id}/deliveries (cursor, filter[createdDateTimeAtBefore], filter[createdDateTimeAtOrAfter], filter[deliveryState], include=event) | ✓ | — | — (newer) | 8.0 step 2; the screen and the change feed 8.0 step 6 |
 | POST webhooks; PATCH/DELETE webhooks/{id}; POST webhookPings; POST webhookDeliveries (redeliver) | ✓ | — | — (newer) | 5 |
 | POST account.apple.com/auth/oauth2/token | ✓ | ✓ | used | 1 |
 
@@ -1706,7 +1737,7 @@ LV = live, 3P = third party, G = guess.
 | /devicegroups `list_devicegroup` (os required; object response) | R | — | used | 7 | PM, LV |
 | /devicegroups `get_info` (members; compliance filter) | R | — | — | 7 | OD, PM |
 | /adminlogs (no operation; date/user filters) | R | — | — | 7 | OD |
-| logs host /login, /logsstream (consuming) | R* | consumes | used (page 1) | 7 | OD, LV |
+| logs host /login, /logsstream (consuming) | R* | consumes | used (page 1) | 7 | OD (shape), LV (consuming: one observation) |
 | /lostmode `enable`, `disable`, `play_sound`, `request_location` | W | disruptive / benign | — | 8 (D4) | OD, PM |
 | /devices `update_device`, `assign_device_user` | W | low | — | 8 if D4 | OD, PM |
 | /devices `change_to_limbo`, `restart_devices`, `shutdown_devices` | W | disruptive | — | not built | OD, PM |

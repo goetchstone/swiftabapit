@@ -401,6 +401,11 @@ collectors follow Phase 3's store (`docs/domains/logs-stream.md`).
   - Device groups answer with an object (`response.devicegroups`), as plan §3.5 and the contract's row say; users and
     user groups with the usual one-entry list.
   - The stub refuses a Logs Stream JWT on the business host and the reverse (its choice: two services, two logins).
+  - **That a Logs Stream read consumes, and how much**: seen live once (2026-06-18, by abapit: three events on one
+    read, none on the next two); Mosyle's doc doesn't say. Whether a read removes only the page it returns or every
+    pending page is unknown. The drain (Phase 7b) treats every read as consuming and commits each page before it
+    asks for the next; its live check (plan Phase 7, "loses no events across two pages") settles it
+    (docs/domains/logs-stream.md).
   - **The editor, on the team-signed build (S1):** adding a Mosyle org stores four Keychain items under one org (Keychain
     Access shows `abapit: <org> mosyle-…`) and Test logs in with them, asking for Touch ID once per session; the vault spike
     (`ABAPIT_SPIKE=vault`) reads a stored password's protection back (this device only, with an access control) and fails
