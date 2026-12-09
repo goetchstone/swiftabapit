@@ -473,7 +473,8 @@ org editor's save).
     need leaving out by `serverType`); and whether an `INACTIVE` service still connects (only `DELETED` is skipped).
 
 ## Webhooks (Business 2.8)
-Read only here, with no screen (plan §8.0: the writes, and a screen, come later). A webhook's `url` is the operator's own
+Read only here, with no screen yet (plan §8.0: a read-only Webhooks screen and the delivery feed are step 6's, the
+operator's decision of 2026-12-09; the writes come later). A webhook's `url` is the operator's own
 and can carry the receiver's token; a delivery's `response.body` is the receiver's own words; the `secret` signs every
 delivery and is write-only at Apple. Phase 2a review M2's rule applies: a view whose resource holds a secret hands out a
 copy with it withheld and keeps what Apple sent at `package` (`asSent`), and prints, debug-prints and mirrors the copy.
