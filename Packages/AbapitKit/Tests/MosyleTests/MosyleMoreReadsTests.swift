@@ -201,7 +201,28 @@ struct MosyleMoreReadsTests {
         harness.stub.add(adminLogs: (0..<120).map { Self.entry("2026-11-10", "Action \($0)") })
         harness.stub.ignorePaging()
         let records = try await harness.client.adminLogs(days: 7, now: try #require(ISODate.parse("2026-11-11T08:00:00Z")?.date))
-        #expect(records.items.count == 50 && records.total == 120 && !records.truncated)
+        #expect(records.items.count == 50 && records.total == 120 && records.truncated, "a full page repeated may hide more")
+        #expect(harness.stub.bodies.compactMap { $0["page"]?.string } == ["1", "2"])
+    }
+
+    /// A full page sent again with no `rows` beside it: nothing else would say the log may be cut, so `truncated` does.
+    @Test func aFullRepeatedPageWithNoRowsIsSaidToBeCut() async throws {
+        let harness = try await Harness()
+        let page = JSONValue.dumps(.object(["status": .string("OK"), "response": .array([.object([
+            "logs": .array((0..<50).map { _ in .object(Self.entry("2026-11-10", "Signed in")) })])])]))
+        harness.stub.queue(200, for: "/v1/adminlogs", page: 1, body: page)
+        harness.stub.queue(200, for: "/v1/adminlogs", page: 2, body: page)
+        let records = try await harness.client.adminLogs(days: 7, now: try #require(ISODate.parse("2026-11-11T08:00:00Z")?.date))
+        #expect(records.items.count == 50 && records.total == nil && records.truncated)
+    }
+
+    /// A short page sent again holds the whole log: the walk ends there and says nothing is cut.
+    @Test func aShortRepeatedPageEndsTheLogQuietly() async throws {
+        let harness = try await Harness()
+        harness.stub.add(adminLogs: (0..<30).map { Self.entry("2026-11-10", "Action \($0)") })
+        harness.stub.ignorePaging()
+        let records = try await harness.client.adminLogs(days: 7, now: try #require(ISODate.parse("2026-11-11T08:00:00Z")?.date))
+        #expect(records.items.count == 30 && records.total == 30 && !records.truncated)
         #expect(harness.stub.bodies.compactMap { $0["page"]?.string } == ["1", "2"])
     }
 

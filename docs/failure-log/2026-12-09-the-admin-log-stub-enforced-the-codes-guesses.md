@@ -14,10 +14,12 @@
 - **Why not caught:** nothing set the stub beside the contract row. A stub written from the code's own assumptions
   agrees with the code by construction.
 - **Fix:** the request is the contract's (a top-level `page`, epoch seconds, all three strings); the log is paged to an
-  empty page, a repeated page or the cap, which marks the read `truncated` and the banner says so; "when" reads
+  empty page, a repeated page or the cap; the cap, or a repeat of a full page (a tenant that ignores `page`, where a
+  missing or page-count `rows` would say nothing), marks the read `truncated` and the banner says so; "when" reads
   `action_date` first; the stub refuses a `YYYY-MM-DD` date and pages by `page`, and marks what it assumes.
 - **Prevention:**
   - `theAnswerMosylesDocShowsIsRead`, `adminLogsAreReadToTheirLastPage`, `anAdminLogThatIgnoresThePageEndsAtTheRepeat`,
+    `aFullRepeatedPageWithNoRowsIsSaidToBeCut`, `aShortRepeatedPageEndsTheLogQuietly`,
     `aStatusPastTheLastPageOfTheAdminLogIsAnError`, `theStubRefusesStep3sReadsAsMosyleWould` (a `YYYY-MM-DD` date is
     refused) and `theAdminLogIsReadWholeOrSaysItWasCut`.
   - The stub's admin-log comment and docs/domains/mosyle.md name each stub choice no source shows as assumed (check live).

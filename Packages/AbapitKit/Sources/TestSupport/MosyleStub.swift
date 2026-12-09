@@ -413,7 +413,8 @@ public final class MosyleStub: Transport, Sendable {
     /// page), `rows` (a string), `page_size` and `page`. A request without both timestamps, with a date in another form
     /// (`YYYY-MM-DD`) or as a number, or with a page that is no number, is unhandled, so the test fails: the contract says
     /// what Mosyle takes, never what it answers to anything else. Assumed (check live; docs/domains/mosyle.md): a page as a
-    /// number is taken too; `rows` counts every entry in the range; an entry is in the range when the UTC day of its
+    /// number is taken too; `page_size` and `page` are answered as numbers (the contract gives no types, and nothing reads
+    /// them); `rows` counts every entry in the range; an entry is in the range when the UTC day of its
     /// `action_date` lies between the UTC days of the two timestamps; past the last page the list is empty, or answers the
     /// status `endLists(with:for:)` set.
     private func adminLogs(_ object: JSONObject) throws -> (Int, [String: String], Data) {

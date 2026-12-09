@@ -234,8 +234,13 @@ public actor MosyleClient {
     /// `now`, as epoch seconds, paged as Mosyle's doc says the log is (`Contracts/mosyle/operations.json`). The walk ends
     /// at an empty page, at a page Mosyle already sent (a tenant that ignores `page`: an entry carries a day, not a time,
     /// so two entries may be equal and only a whole page is compared), or at the cap, which marks the result `truncated`.
+    /// A repeat of a full page (`adminLogPageSize` entries or more) marks it `truncated` too: more may lie past it, and a
+    /// missing or page-count `rows` would not say so. A repeat of a shorter page ends the log quietly.
     /// No source shows what the log answers past its last page, so a status there is an error, never the end. The largest
     /// `rows` Mosyle sent is kept beside the entries, so a cut list can be said.
+    /// The admin log's page length, as the contract row `/v1/adminlogs#` gives it (`page_size` 50).
+    static let adminLogPageSize = 50
+
     public func adminLogs(days: Int, now: Date = Date()) async throws -> MosyleRecords {
         let days = min(max(days, 1), 365)
         let end = max(Int(now.timeIntervalSince1970), 0)
@@ -246,7 +251,11 @@ public actor MosyleClient {
             if let rows = envelope.total { total = max(total ?? rows, rows) }
             return envelope
         }, keys: ["logs"], endOfList: []) { rows, capped in
-            guard pages.insert(JSONValue.dumps(.array(rows.map(JSONValue.object)))).inserted else { return false }
+            guard pages.insert(JSONValue.dumps(.array(rows.map(JSONValue.object)))).inserted else {
+                // A full page sent again: the log may go on past it, so the cut is said (invariant 8).
+                if rows.count >= Self.adminLogPageSize { truncated = true }
+                return false
+            }
             for row in rows {
                 let (item, names) = MosyleAdapter.adminLog(row)
                 items.append(item)
