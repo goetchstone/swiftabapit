@@ -197,12 +197,13 @@ public actor MosyleClient {
         return MosylePage(items: groups, truncated: truncated)
     }
 
-    /// Every platform's custom device attributes, one read each (not paged). The list may come under any of three names
-    /// (a guess each, `Assumed, check live`); anything else, an end status included, is an error, never an empty list.
+    /// Every platform's custom device attributes, one read each (not paged). The list is under `info`, beside a status
+    /// `OK` (Mosyle's own doc: `Contracts/mosyle/operations.json`); anything else, an end status included, is an error,
+    /// never an empty list.
     public func customAttributes() async throws -> MosyleRecords {
         var items: [Resource] = [], unread: [String] = []
         for os in MosyleRead.platforms {
-            let page = try Self.page(try await envelope(MosyleRead.customAttributes(os: os)), ["custom_device_attributes", "attributes", "info"], [])
+            let page = try Self.page(try await envelope(MosyleRead.customAttributes(os: os)), ["info"], [])
             guard case .rows(let rows) = page else { continue }
             for row in rows {
                 let (item, names) = MosyleAdapter.customAttribute(row, os: os)
@@ -227,8 +228,10 @@ public actor MosyleClient {
         return MosyleGroupMembers(name: group["name"]?.string, udids: udids)
     }
 
-    /// The admin audit log for the last `days` days (1 to 365), today included, as UTC days: one read, not paged (no
-    /// source shows a page). Mosyle's `rows`, when sent, is kept beside the entries, so a cut list can be said.
+    /// The admin audit log for the last `days` days (1 to 365), today included, as UTC days: one read, not paged. Not yet
+    /// as the contract says: Mosyle's doc pages this log and gives its dates as epoch seconds (`Contracts/mosyle/
+    /// operations.json`, `/v1/adminlogs#`), so at most its first page is read (docs/domains/mosyle.md, "Assumed, check
+    /// live"). Mosyle's `rows`, when sent, is kept beside the entries, so a cut list can be said.
     public func adminLogs(days: Int, now: Date = Date()) async throws -> MosyleRecords {
         let days = min(max(days, 1), 365)
         let request = MosyleRead.adminLogs(start: Self.day(now.addingTimeInterval(-Double(days - 1) * 86_400)), end: Self.day(now))

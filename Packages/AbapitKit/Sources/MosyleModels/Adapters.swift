@@ -104,13 +104,14 @@ public enum MosyleAdapter {
     /// kept, so a screen can say what it didn't show.
     public typealias Guessed = (name: String, sources: [String])
 
-    /// A custom device attribute's fields. The capitalised names are those a third-party client of Mosyle Manager reads
-    /// (`Name`, `UniqueID`, `Value`, `Source`, `LastUpdate`, `IsDeleted`); the lower-case ones are Mosyle Business's usual
-    /// spelling.
+    /// A custom device attribute's fields. The capitalised names are the ones Mosyle's own doc shows (`Name`, `UniqueID`,
+    /// `Value`, `LastUpdate`, `Source`, `OS`, `IsDeleted`: `Contracts/mosyle/operations.json`); the lower-case ones are
+    /// guesses kept beside them, Mosyle Business's usual spelling. `OS` is read so that it isn't named as unread;
+    /// `customAttribute` shows the platform that was asked for.
     public static let attributeFields: [Guessed] = [
         ("name", ["name", "Name", "attribute_name"]), ("identifier", ["UniqueID", "uniqueid", "idattribute", "id"]),
         ("value", ["Value", "value", "default_value"]), ("source", ["Source", "source"]), ("updated", ["LastUpdate", "last_update"]),
-        ("deleted", ["IsDeleted", "is_deleted"]),
+        ("deleted", ["IsDeleted", "is_deleted"]), ("os", ["OS"]),
     ]
 
     /// An admin-log entry's fields: who did what, and when.

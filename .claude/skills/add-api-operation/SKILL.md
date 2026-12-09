@@ -10,6 +10,9 @@ description: Add an Apple Business/School or Mosyle API operation to swiftabapit
    code, the example request and response). Mosyle: a row in `Contracts/mosyle/operations.json` with its
    source (OD, PM, LV); a Postman-only shape is untrusted until recorded live. Read each parameter's and
    property's `description` and the endpoint's `discussion` too: Apple states limits and value sets only there.
+   Read the source itself before citing it, never the plan's summary of it. OD (Mosyle's in-console doc) is not
+   public and not in the repo: ask the operator for the current doc. A part no source shows is marked G and listed
+   under the row's `unsettled`.
 2. **Models**: Codable, forward-compatible: unknown keys ignored, every enum an `OpenEnum`. A contract
    test decodes the DocC example and checks the enum's known cases equal Apple's `allowedValues`.
 3. **Strict stub**: the `AppleStub`/`MosyleStub` handler accepts exactly the contract's shape and fails

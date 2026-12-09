@@ -148,21 +148,26 @@ collectors follow Phase 3's store (`docs/domains/logs-stream.md`).
   rows it held and Mosyle's `rows`, for the live check of what `rows` means.
 
 - **The three reads step 3 added** (plan §2.2, Appendix C; `MosyleMoreReadsTests`):
-  - `list_custom_device_attributes`: one request per platform, its `os` beside the operation (Mosyle's doc, as plan §2.2
-    recorded it; a Mosyle Manager client sends it so too). Not paged.
-  - `get_info`: `options.iddevicegroup` (a string, as the Postman collection sends it) and, for the compliance filter,
-    `security_compliance_status` `compliant` or `noncompliant` (the values are the Manager client's). The answer is the
-    Postman example's: `response.devicegroup {name, udids[]}`. A group with no `udids` list, a UDID that isn't a string or a
-    status of its own is an error; an empty list is an empty group.
-  - `/adminlogs`: no operation, a top-level `filter_options {start_date, end_date}` (`YYYY-MM-DD`, UTC days, the last 1 to
-    365 days). One request; Mosyle's `rows`, when sent, is kept beside the entries so a cut list is said.
-  - **Answers no source shows** (attributes, admin-log entries) are read loudly: the list must be under one of the guessed
-    keys, else `.malformed`, never an empty list; each record is cut to the guessed fields (`MosyleAdapter.attributeFields`,
+  - `list_custom_device_attributes`: one request per platform, its `os` beside the operation (Mosyle's own doc; live, an
+    `os` inside `options` answered `MISSING_DATA`). Not paged. The answer is the doc's: a status `OK` and the list under
+    `info`, each row `Name`, `UniqueID`, `Value`, `LastUpdate`, `Source`, `OS`, `IsDeleted`.
+  - `get_info`: `options.iddevicegroup` (a string, as the doc's and the Postman collection's examples send it) and, for the
+    compliance filter, `security_compliance_status` `compliant` or `noncompliant` (the doc's own two values). The answer is
+    the doc's and the Postman example's: `response.devicegroup {name, udids[]}`. A group with no `udids` list, a UDID that
+    isn't a string or a status of its own is an error; an empty list is an empty group.
+  - `/adminlogs`: no operation, a top-level `filter_options {start_date, end_date}` covering UTC days, the last 1 to 365
+    days. The code sends the dates as `YYYY-MM-DD` and one request with no `page`; the contract (Mosyle's doc) has
+    epoch-second dates and a `page`, so the code does not follow it yet ("Assumed, check live", the admin log). Mosyle's
+    `rows`, when sent, is kept beside the entries so a cut list is said.
+  - **Both answers are read loudly** (attributes, admin-log entries). The attributes' list key and field names are
+    Mosyle's own doc's (`Contracts/mosyle/operations.json`); the admin log's are in the doc too, and where the code
+    differs from the contract's `/v1/adminlogs` row the contract is right (failure-log 2026-12-09). The list must be under
+    a key the client names, else `.malformed`, never an empty list; each record is cut to the listed fields (`MosyleAdapter.attributeFields`,
     `adminLogFields`), each the first truthy **scalar** of its sources, and the names of the other fields it held (never
     their values), a guessed field that held an object or a list among them, are kept for the screen to say ("Mosyle sent
     fields this version doesn't read…"), so a wrong guess shows on the first live read. A container is never kept: its
     keys were never listed, and the CSV would write it whole (step 3's review, failure-log 2026-11-11).
-  - The stub answers the attributes under `info`, the only key a source shows, and refuses an `os` in `options`, a
+  - The stub answers the attributes as the doc shows them (a status `OK`, the list under `info`), and refuses an `os` in `options`, a
     compliance value other than the two, and an admin-log date that isn't `YYYY-MM-DD` (`theStubRefusesStep3sReadsAsMosyleWould`).
 
 ## Screens (step 3)
@@ -361,15 +366,24 @@ collectors follow Phase 3's store (`docs/domains/logs-stream.md`).
     Remove deletes them all, also when it is pressed in one window while an edit of that org is saving in another
     (Keychain Access, search `abapit:`, then shows no item for the org; auth-keychain.md, "An item can outlive its
     index entry").
-  - **Step 3's reads** (`Contracts/mosyle/operations.json` marks each guess G): the custom attributes' list key
-    (`custom_device_attributes`, `attributes` or `info`) and field names, and whether `visionos` is a platform there; the
-    admin log's list key (`logs`, `adminlogs` or `admin_logs`), its field names, its date format (`YYYY-MM-DD`), whether
-    it pages, and what it answers with no entries (an empty list reads as none; any status is an error); whether `get_info`
-    pages a large group, what it answers for a group it doesn't have (the stub's `DEVICEGROUP_NOTFOUND`), and whether its
-    filter takes `compliant` and `noncompliant`. The screens name any field Mosyle sends that isn't read, which answers most
-    of these on the first live read. Three a stub can't settle (step 3's review): if the admin log pages and `rows` is the
-    page's count, the first page reads as the whole log with no note; if Mosyle ignores a compliance value, "Compliant" lists
-    every member with nothing said; and one platform answering a status of its own for no attributes fails the whole tab.
+  - **Step 3's reads** (`Contracts/mosyle/operations.json` marks each guess G and lists what no source settles under
+    each row's `unsettled`; every `unsettled` line there is on this list). Mosyle's own doc settles the custom
+    attributes' list key (`info`), their field names and `visionos` as a platform there, and `get_info`'s two filter
+    values: the first live read confirms them. Open: what a platform with no custom attributes answers; the admin log
+    (the contract's `/v1/adminlogs` row is the doc's: epoch-second dates, a `page`, the list under `logs`; where the
+    code differs, the contract is right), and what it answers with no entries (an empty list reads as none; any
+    status is an error); whether `get_info` pages a large group, and what it answers for a group it doesn't have (the
+    stub's `DEVICEGROUP_NOTFOUND`). The screens name any field Mosyle sends that isn't read, which answers most
+    of these on the first live read. Two a stub can't settle (step 3's review): if Mosyle ignores a compliance value,
+    "Compliant" lists every member with nothing said; and one platform answering a status of its own for no attributes
+    fails the whole tab. Whether the admin log pages is no longer open: the contract says it does (below).
+  - **The admin log: where the code differs from the contract** (known; a follow-up PR fixes the code and the stub):
+    - the dates are sent as `YYYY-MM-DD`, where Mosyle's doc gives epoch seconds;
+    - no `page` is sent and no later page is asked for, so at most one page is read; whether that cut is shown depends
+      on what `rows` counts, still unsettled (if it is the page's count, the first page reads as the whole log);
+    - `MosyleAdapter.adminLogFields` has no `action_date`, so an entry shaped as the doc shows it has a blank "when",
+      and `action_date` and `details` are named as unread;
+    - `MosyleStub` refuses any admin-log date that isn't `YYYY-MM-DD`, enforcing the opposite of the contract.
 - A tenant that ignores `page` would return the first page forever, and one that wraps past its end would serve its
   pages again: either way the walk stops at the first page that adds nothing new.
 

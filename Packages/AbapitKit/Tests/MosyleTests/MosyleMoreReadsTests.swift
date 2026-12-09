@@ -31,10 +31,30 @@ struct MosyleMoreReadsTests {
         #expect(asked.allSatisfy { $0["options"] == nil })
     }
 
+    /// The answer as Mosyle's own doc shapes it (its keys, with values made up here): a status `OK` beside the list
+    /// under `info`, each row with the doc's seven fields. Every field is read, so none is named as unread, and a list
+    /// under a name the doc doesn't show is an error (failure-log 2026-12-09).
+    @Test func theDocsAnswerIsReadWithNothingLeftUnread() async throws {
+        let answer = #"{"status":"OK","response":[{"status":"OK","info":[{"Name":"Cost centre","UniqueID":"cost_centre","Value":"Ops","LastUpdate":"1700000000","Source":"API","OS":"mac","IsDeleted":"0"}]}]}"#
+        let harness = try await Harness()
+        for _ in MosyleRead.platforms { harness.stub.queue(200, for: "/v1/devices", body: answer) }
+        let records = try await harness.client.customAttributes()
+        #expect(records.items.map(\.id) == MosyleRead.platforms.map { $0 + "/cost_centre" })
+        #expect(records.unread == [])
+        #expect(records.items.first?.attributes["os"]?.string == "ios", "the platform asked for, not the row's OS")
+        for key in ["custom_device_attributes", "attributes"] {
+            let guessed = try await Harness()
+            guessed.stub.queue(200, for: "/v1/devices", body: #"{"status":"OK","response":[{"status":"OK",""# + key + #"":[{"Name":"x"}]}]}"#)
+            await #expect(throws: MosyleAPIError.malformed("it has no info list and no end-of-list status")) {
+                try await guessed.client.customAttributes()
+            }
+        }
+    }
+
     @Test func customAttributesOfAnotherShapeOrStatusAreAnError() async throws {
         let shaped = try await Harness()
         shaped.stub.queue(200, for: "/v1/devices", body: #"{"status":"OK","response":[{"definitions":[]}]}"#)
-        await #expect(throws: MosyleAPIError.malformed("it has no custom_device_attributes or attributes or info list and no end-of-list status")) {
+        await #expect(throws: MosyleAPIError.malformed("it has no info list and no end-of-list status")) {
             try await shaped.client.customAttributes()
         }
         let ended = try await Harness()

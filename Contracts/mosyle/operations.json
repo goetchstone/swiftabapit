@@ -1,9 +1,9 @@
 {
- "about": "Mosyle Business reads, hand-written (no machine-readable doc exists; plan \u00a73.10). One row per MosyleRead.allowed entry; each part of a row names its source. Confidence as Appendix C: OD official doc, PM Postman, LV live, 3P third party, G guess. A part with no source is a guess, listed in docs/domains/mosyle.md's 'Assumed, check live'.",
+ "about": "Mosyle Business reads, hand-written (no machine-readable doc exists; plan section 3.10). One row per MosyleRead.allowed entry; each part of a row names its source. Confidence as the plan's Appendix C: OD official doc, PM Postman, LV live, 3P third party, G guess. A source is cited only for what it shows itself: read OD, PM and LV, never the plan's summary of them. A part marked G is a guess; a row's 'unsettled' lists what no source settles. Both belong to docs/domains/mosyle.md's 'Assumed, check live' list, which names this file.",
  "sources": {
-  "OD": "Mosyle Business's in-console API doc, as captured in the 2026-06-18 abapit session (plan \u00a72.2, Appendix C)",
-  "PM": "Mosyle's Postman collection, https://mybusiness.mosyle.com/downloads/api-docs/API%20Business.json (read 2026-11-11)",
-  "LV": "abapit's live use at its parity pin (mosyle.py)",
+  "OD": "Mosyle Business's in-console API doc: the part of it the operator captured on 2026-06-18. It is not public and not in this repo: this file records its keys, types, enumerations and status codes, never its text. The captured part covers the device list, custom device attributes, the Logs Stream and its login, /adminlogs, devicegroups get_info and usergroups list_usergroup. It holds no /users and no list_devicegroup section. Ask the operator for the current doc before adding a row that cites it.",
+  "PM": "Mosyle's Postman collection, https://mybusiness.mosyle.com/downloads/api-docs/API%20Business.json (read 2026-11-18: 29 requests; no request sends page or page_size)",
+  "LV": "abapit's live use at its parity pin (mosyle.py), and its read-only probes of 2026-06-18 and 2026-07-22; this app's own live check of 2026-11-19 (Settings > Test, the device list's columns)",
   "3P": "a third-party client of Mosyle Manager, Tools4ever-NIM/NIM-System-PowerShell-Mosyle-Manager (read 2026-11-11): Manager's v2 API, a sibling of Business's"
  },
  "operations": [
@@ -11,37 +11,134 @@
    "read": "/v1/devices#list",
    "request": {
     "options": [
-     "os (required)",
-     "page",
-     "page_size",
+     "os (required: ios | mac | tvos | visionos)",
+     "page (default 1)",
+     "page_size (default 50; no maximum documented)",
      "specific_columns[]"
+    ],
+    "specific_columns_documented": [
+     "ActiveManagedUsers",
+     "AutoSetupAdminAccounts",
+     "AvailableOSUpdates",
+     "BuildVersion",
+     "CurrentConsoleManagedUser",
+     "CustomDeviceAttributes",
+     "DeviceAttestationStatus",
+     "HostName",
+     "IsNetworkTethered",
+     "LastCloudBackupDate",
+     "LocalHostName",
+     "ManagementStatus",
+     "OSUpdateSettings",
+     "OSUpdateStatus",
+     "SystemIntegrityProtectionEnabled",
+     "TimeZone",
+     "activation_bypass",
+     "altitude",
+     "appleTVid",
+     "asset_tag",
+     "available_disk",
+     "battery",
+     "bluetooth_mac_address",
+     "carrier",
+     "cpu_model",
+     "date_app_info",
+     "date_info",
+     "date_kinfo",
+     "date_last_beat",
+     "date_last_push",
+     "date_media_info",
+     "date_muted",
+     "date_printers",
+     "date_profiles_info",
+     "device_model",
+     "device_model_name",
+     "device_name",
+     "device_type",
+     "deviceudid",
+     "ethernet_mac_address",
+     "has_password",
+     "hasvpn",
+     "iTunesStoreAccountHash",
+     "iTunesStoreAccountIsActive",
+     "installed_memory",
+     "isActivationLockEnabled",
+     "isCloudBackupEnabled",
+     "isDeviceLocatorServiceEnabled",
+     "isDoNotDisturbInEffect",
+     "is_muted",
+     "is_supervised",
+     "isroaming",
+     "last_ip_beat",
+     "last_lan_ip",
+     "last_ssid",
+     "latitude",
+     "longitude",
+     "lostmode_status",
+     "model_name",
+     "needosupdate",
+     "os",
+     "osversion",
+     "productkeyupdate",
+     "roaming_enabled",
+     "serial_number",
+     "status",
+     "tags",
+     "total_disk",
+     "useremail",
+     "userid",
+     "username",
+     "usertype",
+     "vpn_status",
+     "wifi_mac_address"
+    ],
+    "specific_columns_documented_cellular": "imeiOne, meidOne, CarrierSettingsVersionOne, CurrentCarrierNetworkOne, CurrentMCCOne, CurrentMNCOne, ICCIDOne, IsDataPreferredOne, IsRoamingOne, IsVoicePreferredOne, LabelOne, LabelIDOne, PhoneNumberOne, EIDOne, and the same fourteen ending Two",
+    "specific_columns_sent_but_not_documented": [
+     "enrollment_type",
+     "imei",
+     "meid",
+     "date_enroll",
+     "date_checkin"
     ]
    },
    "request_sources": [
     "OD",
+    "PM (os; specific_columns device_name and status in a saved example)",
+    "LV (os, page, page_size; page_size 1 answered one row; specific_columns serial_number, date_app_info and CustomDeviceAttributes answered exactly those three; 2026-11-19: currentconsolemanageduser answered HTTP 400 UNKNOWN_COLUMNS and is not sent, the other 32 asked, the five other undocumented names among them, were accepted)"
+   ],
+   "answer": "response[0] {devices[], rows, page_size, page}; MISSING_DATA (an info message naming the missing os key); DEVICES_NOTFOUND (an info message saying no devices were found); UNKNOWN_COLUMNS {unknown_columns[], info 'Unknown columns'}",
+   "answer_sources": [
+    "OD",
     "PM",
     "LV"
    ],
-   "answer": "response[0].devices[], or DEVICES_NOTFOUND past the end",
-   "answer_sources": [
-    "LV"
+   "unsettled": [
+    "what rows counts: every documented example is one page",
+    "whether a page_size above 50 is honoured",
+    "whether DEVICES_NOTFOUND is also the answer past the last page",
+    "whether unknown_columns is filled: OD's example shows it empty"
    ]
   },
   {
    "read": "/v1/devices#list_custom_device_attributes",
    "request": {
     "top_level": [
-     "os"
+     "os (required: ios | tvos | mac | visionos)",
+     "name (optional; not sent)"
     ]
    },
    "request_sources": [
     "OD",
+    "LV (os inside options answered MISSING_DATA, its info naming the missing os key)",
     "3P"
    ],
-   "answer": "a list under custom_device_attributes, attributes or info (3P's is info, with Name, UniqueID, Value, LastUpdate, Source, OS, IsDeleted)",
+   "answer": "response[0] {status 'OK', info[{Name, UniqueID, Value, LastUpdate (epoch seconds, a string), Source, OS, IsDeleted}]}",
    "answer_sources": [
-    "G",
+    "OD",
     "3P"
+   ],
+   "unsettled": [
+    "what a platform with no attributes answers"
    ]
   },
   {
@@ -53,30 +150,39 @@
     ]
    },
    "request_sources": [
-    "PM",
-    "OD"
+    "LV (abapit sent both and was answered 200)",
+    "G (whether either is read: PM's requests send neither, and the captured part of OD has no /users section)"
    ],
-   "answer": "response[0].users[]",
+   "answer": "response[0] {users[{iduser, code, name, type, identifier, email, is_removed}], rows, page, page_size}",
    "answer_sources": [
+    "PM",
     "LV"
+   ],
+   "unsettled": [
+    "what the list answers past its last row"
    ]
   },
   {
    "read": "/v1/usergroups#list_usergroup",
    "request": {
     "options": [
-     "page",
-     "page_size"
+     "page (default 1; pages of 50 rows)",
+     "page_size (not documented for this list)"
     ]
    },
    "request_sources": [
-    "PM",
-    "OD"
+    "OD (page)",
+    "LV (abapit sent both and was answered 200)",
+    "G (whether page_size is read)"
    ],
-   "answer": "response[0].usergroups[], or USERGROUP_NOTFOUND past the end",
+   "answer": "response[0] {usergroups[{idusergroup, identifier, name, idusergroup_parent, date_created, date_modified, is_removed, idusers_primary[]}], rows, page, page_size}; USERGROUP_NOTFOUND (an info message saying no user groups were found) when none is found",
    "answer_sources": [
-    "LV",
-    "OD"
+    "OD",
+    "PM",
+    "LV"
+   ],
+   "unsettled": [
+    "whether USERGROUP_NOTFOUND is also the answer past the last page"
    ]
   },
   {
@@ -89,56 +195,66 @@
     ]
    },
    "request_sources": [
-    "PM",
-    "LV"
+    "PM (os)",
+    "LV (os required: without it, HTTP 400 with MISSING_DATA in an object response; page and page_size sent and answered 200)"
    ],
-   "answer": "response.devicegroups[] (an object response)",
+   "answer": "response {devicegroups[{id, name, device_numbers}], rows_count, page_size, page} (an object response)",
    "answer_sources": [
     "PM",
     "LV"
+   ],
+   "unsettled": [
+    "what the list answers past its last row"
    ]
   },
   {
    "read": "/v1/devicegroups#get_info",
    "request": {
     "options": [
-     "iddevicegroup (a string, as PM sends it)",
-     "security_compliance_status: compliant | noncompliant"
+     "iddevicegroup (required; typed integer, sent as a string in OD's and PM's examples)",
+     "security_compliance_status: compliant | noncompliant (optional)"
     ]
    },
    "request_sources": [
     "OD",
-    "PM",
-    "3P (the filter's two values)"
-   ],
-   "answer": "response.devicegroup {name, udids[]} (an object response; PM's example is recorded against /devicegroupinfo)",
-   "answer_sources": [
     "PM"
+   ],
+   "answer": "response {devicegroup {name, udids[]}} (an object response; PM's example is recorded against /devicegroupinfo); MISSING_DATA, also as an object, without iddevicegroup",
+   "answer_sources": [
+    "OD",
+    "PM"
+   ],
+   "unsettled": [
+    "what a group Mosyle doesn't have answers",
+    "whether a large group pages"
    ]
   },
   {
    "read": "/v1/adminlogs#",
    "request": {
     "top_level": [
-     "filter_options {start_date, end_date, idusers[]} (no operation)"
-    ],
-    "date_format": "YYYY-MM-DD (a guess)"
+     "page (default 1; sent as a string, as OD's example does)",
+     "filter_options {start_date, end_date: epoch seconds as strings; idusers[] (not sent)} (no operation)"
+    ]
    },
    "request_sources": [
-    "OD",
-    "G (the date format)"
+    "OD"
    ],
-   "answer": "a list under logs, adminlogs or admin_logs; each entry's fields are guesses",
+   "answer": "response[0] {logs[{action, details {}, username, action_date (YYYY-MM-DD), ip}], rows (a string), page_size (50), page}",
    "answer_sources": [
-    "G"
+    "OD"
+   ],
+   "unsettled": [
+    "what the log answers past its last page, and with no entries",
+    "what rows counts"
    ]
   },
   {
    "read": "/v1/logsstream#",
    "request": {
     "top_level": [
-     "LogType[]",
-     "page"
+     "LogType[] (required: zero_trust, action_logs, compliance, av, dns)",
+     "page (default 1)"
     ],
     "host": "the Logs Stream host, its own token and login"
    },
@@ -146,10 +262,14 @@
     "OD",
     "LV"
    ],
-   "answer": "response {TotalLogs, TotalPages, per-type Logs}; consuming",
+   "answer": "response {<type>: {Page, ItensPerPage, TotalLogs, TotalPages, Logs[]}}: compliance is keyed by platform, zero_trust nests its block under Events, dns is a bare list in OD's example; consuming",
    "answer_sources": [
-    "OD",
-    "LV"
+    "OD (the shape)",
+    "LV (consuming: three events gone on the second read)"
+   ],
+   "unsettled": [
+    "the page size: OD's text and its example disagree",
+    "what a LogType that isn't enabled answers"
    ]
   }
  ]
